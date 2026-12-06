@@ -74,3 +74,36 @@ export async function passwordAction(_previous, form) {
   revalidatePath("/", "layout");
   redirect(HOME[profile.perfil]);
 }
+export async function createAccountAction(kind, input) {
+  const { client } = await requireProfile(["coordenacao"]);
+  try {
+    const data = accountInput(kind, input);
+    const {
+      data: { session },
+    } = await client.auth.getSession();
+    const result = await accounts(
+      { action: "create", kind, data },
+      session.access_token,
+    );
+    revalidatePath("/coordenador");
+    return { ok: true, credentials: result };
+  } catch (error) {
+    return { error: error.message };
+  }
+}
+
+export async function manageAccountAction(action, id, active) {
+  const { client } = await requireProfile(["coordenacao"]);
+  try {
+    if (!["delete-student", "teacher-status"].includes(action))
+      throw new Error("Operação inválida.");
+    const {
+      data: { session },
+    } = await client.auth.getSession();
+    await accounts({ action, id: uuid(id), active }, session.access_token);
+    revalidatePath("/coordenador");
+    return { ok: true };
+  } catch (error) {
+    return { error: error.message };
+  }
+}
