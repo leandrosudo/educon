@@ -1,4 +1,11 @@
 "use client";
+import type {
+  StudentModel,
+  ClassModel,
+  GradeModel,
+  ConceptModel,
+  AttendanceModel,
+} from "@/data/models";
 import { useRouter } from "next/navigation";
 import {
   SUBJECTS,
@@ -9,14 +16,14 @@ import {
   formatGrade,
   frequency,
   SEGMENTS,
-} from "@/lib/domain.mjs";
+} from "@/services/domain.ts";
 import {
   Empty,
   Table,
   PrintButton,
   RefreshButton,
   useRefreshOnFocus,
-} from "./ui";
+} from "./Ui";
 export default function Student({
   student,
   classes,
@@ -24,13 +31,21 @@ export default function Student({
   grades,
   concepts,
   attendance,
+}: {
+  student: StudentModel;
+  classes: ClassModel[];
+  selected?: ClassModel;
+  grades: GradeModel[];
+  concepts: ConceptModel[];
+  attendance: AttendanceModel[];
 }) {
   useRefreshOnFocus();
   const router = useRouter(),
     summary = frequency(attendance),
     infantil = selected?.segmento === "PREZINHO";
-  const concept = (term) => concepts.find((c) => c.bimestre === term)?.conceito;
-  const code = (value) =>
+  const concept = (term: number) =>
+    concepts.find((c) => c.bimestre === term)?.conceito;
+  const code = (value: string | undefined) =>
     value === "Desenvolvimento Satisfatório"
       ? "D"
       : value === "Em Desenvolvimento"

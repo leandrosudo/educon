@@ -1,17 +1,26 @@
+import { singleParam, type SearchParams } from "@/data/models";
+import { requireProfile, databaseError, allRows } from "@/services/auth";
+import Student from "@/app/components/Student";
+
 export const dynamic = "force-dynamic";
-import { requireProfile, databaseError, allRows } from "@/lib/auth";
-import Shell from "@/components/shell";
-import Student from "@/components/student";
 export const metadata = { title: "Meu boletim" };
-export default async function StudentPage({ searchParams }) {
+export default async function StudentPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
   const { client, profile } = await requireProfile(["aluno"]);
-  const query = await searchParams;
+  const params = await searchParams;
+  const query = Object.fromEntries(
+    Object.entries(params).map(([key, value]) => [key, singleParam(value)]),
+  );
   const { data: student, error } = await client
     .from("educon_students")
     .select("*")
     .eq("id", profile.id)
     .single();
   databaseError(error);
+  if (!student) throw new Error("Cadastro do aluno não encontrado.");
   const classes = await allRows(() =>
     client
       .from("educon_classes")
@@ -56,15 +65,13 @@ export default async function StudentPage({ searchParams }) {
       ])
     : [[], [], []];
   return (
-    <Shell profile={profile}>
-      <Student
-        student={student}
-        classes={classes}
-        selected={selected}
-        grades={grades}
-        concepts={concepts}
-        attendance={attendance}
-      />
-    </Shell>
+    <Student
+      student={student}
+      classes={classes}
+      selected={selected}
+      grades={grades}
+      concepts={concepts}
+      attendance={attendance}
+    />
   );
 }
