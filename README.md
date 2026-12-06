@@ -40,11 +40,11 @@ O Next.js precisa apenas da URL e da chave **publicável**. Chaves secretas e `s
 
 ## Banco de dados
 
-A migração está em `supabase/migrations/20261206005032_educon_nextjs.sql`. As tabelas da aplicação têm prefixo `educon_`; as seis tabelas experimentais antigas do projeto foram preservadas. Os dados da antiga aplicação ficam no navegador e não são importados automaticamente. Não há contas demo ou senhas fixas no código novo.
+A migração está em `supabase/migrations/20261206005032_educon_nextjs.sql`. As tabelas da aplicação têm prefixo `educon_`; as seis tabelas experimentais antigas do projeto foram preservadas. Os dados da antiga aplicação ficam no navegador e não são importados automaticamente. As contas de demonstração da `develop` original estão em `supabase/seed.sql`, para execução explícita pelo administrador.
 
 Para um projeto novo, aplique a migração pelo fluxo oficial de migrations do Supabase. Para desenvolvimento local, o CLI usa `supabase/config.jsonc`, PostgreSQL 17 e cadastro público desabilitado.
 
-**Projeto Educon já conectado:** o esquema foi aplicado pelo SQL Editor e a função `educon-accounts` foi publicada. O histórico do CLI ainda não foi sincronizado; não reaplique a migração inicial sobre esse banco. Antes de automatizar novos deploys, confira o esquema e faça a conciliação pelo procedimento oficial de baseline/repair do CLI. Não edite as tabelas internas de histórico manualmente.
+**Projeto Educon já conectado:** o esquema foi aplicado pelo SQL Editor e a função `educon-accounts` foi publicada. A migração posterior `20261206141437_allow_legacy_teacher_cpf.sql` está registrada no histórico do CLI. A migração inicial ainda não foi conciliada; não reaplique a migração inicial sobre esse banco. Antes de automatizar novos deploys, confira o esquema e faça a conciliação pelo procedimento oficial de baseline/repair do CLI. Não edite as tabelas internas de histórico manualmente.
 
 A configuração remota de Auth é independente do arquivo local. O portal não oferece cadastro público e contas Auth sem perfil escolar não acessam os dados. Para produção, também desative novos cadastros públicos nas configurações de Auth.
 
@@ -58,6 +58,26 @@ A configuração remota de Auth é independente do arquivo local. O portal não 
 - As identidades de autenticação usam aliases técnicos `@acesso.educon.invalid`. O e-mail informado no cadastro é um contato, podendo ser compartilhado por irmãos; não recebe mensagens automáticas.
 - Senhas temporárias são aleatórias e exibidas uma única vez à coordenação. A primeira troca exige a senha atual.
 - O login limita tentativas por identificador. Use também os controles de abuso do Supabase na implantação pública.
+
+## Contas da seed original
+
+A seed de `develop` no commit `2d2f64aa7ef15c7474306df8d93edcd057e5114d` foi adaptada em `supabase/seed.sql` e aplicada ao projeto Educon. As contas usam Supabase Auth, com senha armazenada como hash e identidade de e-mail; não são um desvio local da autenticação.
+
+| Perfil no portal | Nome                | Usuário        | Primeiro acesso            |
+| ---------------- | ------------------- | -------------- | -------------------------- |
+| Coordenação      | Prof.ª Carla Mendes | `carla.mendes` | Acesso direto ao painel    |
+| Professor        | Prof.ª Helena Lima  | `helena`       | Acesso direto ao painel    |
+| Aluno            | Lucas Gabriel Silva | `2026001`      | Troca de senha obrigatória |
+
+Selecione o perfil correspondente no login. As senhas de demonstração foram entregues separadamente ao responsável e não são publicadas nesta branch. A seed não substitui senhas alteradas, não duplica contas e preserva a conta `coordenacao` criada anteriormente.
+
+A fonte contém três contas de acesso. Beatriz, Ana Paula e João aparecem somente como registros de professores, sem usuário ou senha; não foram criados novos acessos para eles. A lista de turmas original começa vazia, então Lucas continua sem vínculo até a coordenação criar a turma. Os dados de contato, responsável, segmento e nascimento de Lucas foram preservados.
+
+O CPF de Helena não existe na fonte e permanece ausente, conforme autorizado para a importação. A migração permite `null` nessa coluna e o painel mostra “Não informado”. Novos cadastros continuam exigindo CPF válido na aplicação e na função de contas.
+
+A seed recebe as senhas nos parâmetros de sessão `educon.seed_password_carla`, `educon.seed_password_helena` e `educon.seed_password_aluno`. Defina-os na mesma sessão administrativa que executará `supabase/seed.sql`, por exemplo com `select set_config('educon.seed_password_carla', '<senha fornecida fora do Git>', false);`. Repita para os outros dois parâmetros e execute a seed. Não salve as senhas em arquivos versionados.
+
+Em um ambiente local, o CLI encontra `supabase/seed.sql` após as migrations conforme `supabase/config.jsonc`. Sem parâmetros de senha, a seed informa quais contas não foram criadas e mantém o banco intacto. Para outro projeto remoto, confira o destino e aplique explicitamente as migrations e a seed parametrizada; a aplicação não cria essas contas ao iniciar.
 
 ## Primeira coordenação em um projeto novo
 

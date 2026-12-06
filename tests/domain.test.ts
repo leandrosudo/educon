@@ -58,6 +58,8 @@ test("cadastro valida nascimento, CPF, telefone, e-mail e segmento", () => {
   ])
     assert.throws(() => accountInput("aluno", { ...base, ...patch }));
   assert.throws(() => accountInput("coordenacao", base));
+  assert.throws(() => accountInput("professor", { ...base, cpf: null }));
+  assert.throws(() => accountInput("professor", { ...base, cpf: "" }));
 });
 test("turmas: nome compatível, UUIDs, turno e ano", () => {
   const data = {

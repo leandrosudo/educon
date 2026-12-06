@@ -19,7 +19,9 @@ Base: `2d2f64aa7ef15c7474306df8d93edcd057e5114d`. Implementação na branch `dev
 
 A versão anterior guardava contas e senhas em `localStorage`/`sessionStorage`. A nova versão usa Supabase Auth e RLS. Os dados existentes em navegadores não foram enviados ao servidor. Caso existam cadastros reais nesses navegadores, uma importação deve ser planejada separadamente, sem importar senhas antigas em texto puro.
 
-As senhas iniciais deixaram de ser matrícula ou combinações previsíveis de nome/telefone. A matrícula passou a usar ano + sequência de seis dígitos. Contatos familiares podem compartilhar e-mail; login continua sendo matrícula/usuário.
+As senhas iniciais de novos cadastros deixaram de ser matrícula ou combinações previsíveis de nome/telefone. A matrícula passou a usar ano + sequência de seis dígitos. Contatos familiares podem compartilhar e-mail; login continua sendo matrícula/usuário.
+
+A pedido do usuário, as três contas de demonstração da `develop` original foram reproduzidas em `supabase/seed.sql`, com os usuários originais. No projeto Educon foram aplicadas as senhas originais; no arquivo versionado elas são recebidas por parâmetros da sessão administrativa. A senha é armazenada como hash no Supabase Auth; a seed não redefine contas existentes. Carla e Helena acessam seus painéis diretamente, e Lucas deve trocar a senha no primeiro acesso. O CPF ausente de Helena foi preservado como `null`, com autorização explícita, sem alterar a exigência de CPF nos novos cadastros.
 
 Foi removido o fallback que mostrava todas as turmas quando um professor não tinha vínculo. Neste caso, a tela apresenta uma mensagem para procurar a coordenação.
 

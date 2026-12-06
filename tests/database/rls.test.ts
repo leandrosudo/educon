@@ -120,6 +120,34 @@ afterEach(async () => {
   await db.exec("rollback");
   await db.exec("reset role");
 });
+test("professor legado sem CPF preserva o dado ausente e continua com perfil válido", async () => {
+  const id = "40000000-0000-4000-8000-000000000001";
+  await q("insert into auth.users values($1)", [id]);
+  await q(
+    "select public.educon_provision($1,'professor',$2,'helena-legado','helena-legado@acesso.educon.invalid')",
+    [
+      id,
+      JSON.stringify({
+        nome: "Prof.ª Helena Lima",
+        email: "helena-legado@example.invalid",
+        cpf: null,
+        telefone: "",
+      }),
+    ],
+  );
+  assert.deepEqual(
+    (
+      await q("select cpf,telefone from public.educon_teachers where id=$1", [
+        id,
+      ])
+    ).rows,
+    [{ cpf: null, telefone: "" }],
+  );
+  await rejected(
+    "update public.educon_teachers set cpf='documento-invalido' where id=$1",
+    [id],
+  );
+});
 test("anônimo não lê cadastros nem executa operações", async () => {
   await login("", "anon");
   await rejected("select * from public.educon_students");

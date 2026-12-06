@@ -268,10 +268,10 @@ export default function Coordinator({
                       <small>{t.telefone}</small>
                     </td>
                     <td>
-                      {t.cpf.replace(
+                      {t.cpf?.replace(
                         /(\d{3})(\d{3})(\d{3})(\d{2})/,
                         "$1.$2.$3-$4",
-                      )}
+                      ) || "Não informado"}
                     </td>
                     <td>
                       <span className={`badge ${t.ativo ? "green" : ""}`}>

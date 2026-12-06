@@ -371,7 +371,7 @@ export type Database = {
       };
       educon_teachers: {
         Row: {
-          cpf: string;
+          cpf: string | null;
           created_at: string;
           email: string;
           id: string;
@@ -380,7 +380,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          cpf: string;
+          cpf?: string | null;
           created_at?: string;
           email: string;
           id: string;
@@ -388,7 +388,7 @@ export type Database = {
           telefone: string;
         };
         Update: {
-          cpf?: string;
+          cpf?: string | null;
           created_at?: string;
           email?: string;
           id?: string;
