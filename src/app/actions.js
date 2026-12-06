@@ -105,6 +105,22 @@ export async function saveClassAction(input) {
   }
 }
 
+export async function deleteClassAction(id) {
+  const { client } = await requireProfile(["coordenacao"]);
+  try {
+    const { data, error } = await client
+      .from("educon_classes")
+      .delete()
+      .eq("id", uuid(id))
+      .select("id");
+    databaseError(error);
+    if (!data.length) throw new Error("Turma não encontrada.");
+    revalidatePath("/coordenador");
+    return { ok: true };
+  } catch (error) {
+    return { error: error.message };
+  }
+}
 export async function manageAccountAction(action, id, active) {
   const { client } = await requireProfile(["coordenacao"]);
   try {

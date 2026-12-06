@@ -5,6 +5,7 @@ import {
   createAccountAction,
   manageAccountAction,
   saveClassAction,
+  deleteClassAction,
 } from "@/app/actions";
 import { SEGMENTS, CLASS_NAMES, matches, today } from "@/lib/domain.mjs";
 import { Empty, Modal, Notice, useTask, Field, Table } from "./ui";
@@ -61,7 +62,10 @@ export default function Coordinator({ data, initialTab }) {
   }
   async function confirmDelete() {
     const result = await run(
-      () => manageAccountAction("delete-student", modal.record.id),
+      () =>
+        modal.kind === "aluno"
+          ? manageAccountAction("delete-student", modal.record.id)
+          : deleteClassAction(modal.record.id),
       "Cadastro excluído.",
     );
     if (result) setModal(null);
@@ -285,7 +289,24 @@ export default function Coordinator({ data, initialTab }) {
                       {students.filter((s) => s.turma_id === c.id).length}
                     </td>
                     <td>
-                      <div className="row-actions"></div>
+                      <div className="row-actions">
+                        <button
+                          className="ghost"
+                          disabled={pending}
+                          onClick={() => open({ type: "class", record: c })}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          className="danger ghost"
+                          disabled={pending}
+                          onClick={() =>
+                            open({ type: "delete", kind: "turma", record: c })
+                          }
+                        >
+                          Excluir
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
