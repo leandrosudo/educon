@@ -3,17 +3,19 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   createAccountAction,
-  manageAccountAction,
   saveClassAction,
+  enrollAction,
   deleteClassAction,
+  manageAccountAction,
 } from "@/app/actions";
 import { SEGMENTS, CLASS_NAMES, matches, today } from "@/lib/domain.mjs";
 import { Empty, Modal, Notice, useTask, Field, Table } from "./ui";
 const labels = {
   inicio: "Visão geral",
   alunos: "Alunos",
-  professores: "Professores",
   turmas: "Turmas",
+  professores: "Professores",
+  enturmar: "Enturmação",
 };
 export default function Coordinator({ data, initialTab }) {
   const tab = labels[initialTab] ? initialTab : "inicio";
@@ -168,6 +170,22 @@ export default function Coordinator({ data, initialTab }) {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </label>
+            {tab === "enturmar" && (
+              <label>
+                Turma de destino
+                <select
+                  value={target}
+                  onChange={(e) => setTarget(e.target.value)}
+                >
+                  <option value="">Selecione uma turma</option>
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nome} · {c.ano} · {c.turno}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
           {tab === "alunos" && (
             <Table
@@ -312,7 +330,66 @@ export default function Coordinator({ data, initialTab }) {
                 ))}
             </Table>
           )}
-
+          {tab === "enturmar" && (
+            <>
+              <p className="muted small">
+                Selecione a turma de destino para incluir ou transferir alunos
+                do mesmo segmento. O histórico permanece na turma de origem.
+              </p>
+              <Table headers={["Aluno", "Segmento", "Turma atual", "Ações"]}>
+                {students
+                  .filter((s) =>
+                    matches(search, s.nome, s.matricula, className(s.turma_id)),
+                  )
+                  .map((s) => (
+                    <tr key={s.id}>
+                      <td>
+                        <strong>{s.nome}</strong>
+                        <small>{s.matricula}</small>
+                      </td>
+                      <td>{SEGMENTS[s.segmento]}</td>
+                      <td>{className(s.turma_id)}</td>
+                      <td>
+                        <div className="row-actions">
+                          <button
+                            className="secondary compact"
+                            disabled={
+                              pending ||
+                              !target ||
+                              target === s.turma_id ||
+                              classes.find((c) => c.id === target)?.segmento !==
+                                s.segmento
+                            }
+                            onClick={() =>
+                              run(
+                                () => enrollAction(s.id, target),
+                                "Enturmação atualizada.",
+                              )
+                            }
+                          >
+                            {s.turma_id ? "Transferir" : "Enturmar"}
+                          </button>
+                          {s.turma_id && (
+                            <button
+                              className="ghost danger"
+                              disabled={pending}
+                              onClick={() =>
+                                run(
+                                  () => enrollAction(s.id, null),
+                                  "Aluno removido da turma.",
+                                )
+                              }
+                            >
+                              Remover
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+              </Table>
+            </>
+          )}
           {!(
             tab === "alunos" || tab === "enturmar"
               ? students

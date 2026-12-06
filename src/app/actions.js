@@ -104,7 +104,22 @@ export async function saveClassAction(input) {
     return { error: error.message };
   }
 }
-
+export async function enrollAction(studentId, classId) {
+  const { client } = await requireProfile(["coordenacao"]);
+  try {
+    const { error } = await client.rpc("educon_enroll", {
+      p_student: uuid(studentId),
+      p_class: classId ? uuid(classId) : null,
+    });
+    databaseError(error);
+    revalidatePath("/coordenador");
+    revalidatePath("/professor");
+    revalidatePath("/aluno");
+    return { ok: true };
+  } catch (error) {
+    return { error: error.message };
+  }
+}
 export async function deleteClassAction(id) {
   const { client } = await requireProfile(["coordenacao"]);
   try {
