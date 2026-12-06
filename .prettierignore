@@ -1,0 +1,6 @@
+node_modules
+.next
+package-lock.json
+supabase/config.jsonc
+supabase/migrations
+*.local

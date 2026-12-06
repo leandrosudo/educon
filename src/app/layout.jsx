@@ -1,0 +1,19 @@
+import "./globals.css";
+export const metadata = {
+  title: { default: "Educon · Colégio Primeiro Sol", template: "%s · Educon" },
+  description:
+    "Portal acadêmico do Colégio Primeiro Sol. Coordenação, professores e alunos em um só lugar.",
+  icons: { icon: "/primeiro-sol.svg" },
+};
+export default function RootLayout({ children }) {
+  return (
+    <html lang="pt-BR">
+      <body>
+        <a className="skip" href="#conteudo">
+          Pular para o conteúdo
+        </a>
+        {children}
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,235 @@
+export const SEGMENTS = {
+  PREZINHO: "Educação Infantil",
+  FUNDAMENTAL_1: "Ensino Fundamental I",
+};
+export const CLASS_NAMES = {
+  PREZINHO: ["Infantil 1", "Infantil 2", "Infantil 3", "Alfabetização"],
+  FUNDAMENTAL_1: Array.from({ length: 5 }, (_, i) =>
+    ["A", "B", "C"].map((x) => `${i + 1}º Ano ${x}`),
+  ).flat(),
+};
+export const SUBJECTS = [
+  "Língua Portuguesa",
+  "Matemática",
+  "Ciências",
+  "História",
+  "Geografia",
+];
+export const AREAS = ["Linguagem", "Matemática", "Natureza e Sociedade"];
+export const CONCEPTS = ["Desenvolvimento Satisfatório", "Em Desenvolvimento"];
+export const TERMS = [1, 2, 3, 4];
+export const HOME = {
+  coordenacao: "/coordenador",
+  professor: "/professor",
+  aluno: "/aluno",
+};
+export const digits = (value) => String(value ?? "").replace(/\D/g, "");
+export const normalize = (value) =>
+  String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+export const matches = (query, ...values) =>
+  normalize(values.join(" ")).includes(normalize(query).trim());
+export function today() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Fortaleza",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+export function validCpf(value) {
+  const d = digits(value);
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  const check = (n) => {
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += Number(d[i]) * (n + 1 - i);
+    return ((sum * 10) % 11) % 10;
+  };
+  return check(9) === Number(d[9]) && check(10) === Number(d[10]);
+}
+export function teacherUsername(name) {
+  const parts = normalize(name)
+    .trim()
+    .split(/\s+/)
+    .filter((x) => x && !x.includes("."));
+  if (parts.length < 2) throw new Error("Informe nome e sobrenome.");
+  return `${parts[0]}.${parts.at(-1)}`.replace(/[^a-z0-9.]/g, "");
+}
+export function text(value, label, min = 1, max = 160) {
+  if (
+    typeof value !== "string" ||
+    value.trim().length < min ||
+    value.trim().length > max
+  )
+    throw new Error(`${label}: informe entre ${min} e ${max} caracteres.`);
+  return value.trim();
+}
+export function uuid(value) {
+  if (
+    typeof value !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      value,
+    )
+  )
+    throw new Error("Identificador inválido.");
+  return value;
+}
+export function date(value) {
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+    !Number.isFinite(Date.parse(value)) ||
+    new Date(value).toISOString().slice(0, 10) !== value
+  )
+    throw new Error("Data inválida.");
+  return value;
+}
+export function password(value) {
+  if (
+    typeof value !== "string" ||
+    value.length < 10 ||
+    value.length > 128 ||
+    !/[a-zA-Z]/.test(value) ||
+    !/\d/.test(value)
+  )
+    throw new Error("Use de 10 a 128 caracteres, com letras e números.");
+  return value;
+}
+export function accountInput(kind, data) {
+  if (!["aluno", "professor"].includes(kind))
+    throw new Error("Tipo de cadastro inválido.");
+  const clean = {
+    nome: text(data.nome, "Nome", 3, 120),
+    email: text(data.email, "E-mail", 5, 254).toLowerCase(),
+    telefone: digits(data.telefone),
+  };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.email))
+    throw new Error("E-mail inválido.");
+  if (![10, 11].includes(clean.telefone.length))
+    throw new Error("Telefone inválido. Informe DDD e número.");
+  if (kind === "professor") {
+    teacherUsername(clean.nome);
+    clean.cpf = digits(data.cpf);
+    if (!validCpf(clean.cpf)) throw new Error("CPF inválido.");
+  } else {
+    if (!SEGMENTS[data.segmento]) throw new Error("Segmento inválido.");
+    clean.segmento = data.segmento;
+    clean.nascimento = date(data.nascimento);
+    if (clean.nascimento > today() || clean.nascimento < "1900-01-01")
+      throw new Error("Data de nascimento inválida.");
+    clean.responsavel = text(data.responsavel, "Responsável", 3, 120);
+  }
+  return clean;
+}
+export function classInput(data) {
+  if (!CLASS_NAMES[data.segmento]?.includes(data.nome))
+    throw new Error("Selecione uma turma válida para o segmento.");
+  if (!["Matutino", "Vespertino"].includes(data.turno))
+    throw new Error("Turno inválido.");
+  const ano = Number(data.ano);
+  if (!Number.isInteger(ano) || ano < 2000 || ano > 2100)
+    throw new Error("Ano letivo inválido.");
+  if (!Array.isArray(data.alunos) || data.alunos.length > 200)
+    throw new Error("Seleção de alunos inválida.");
+  return {
+    id: data.id ? uuid(data.id) : null,
+    nome: data.nome,
+    segmento: data.segmento,
+    turno: data.turno,
+    ano,
+    professor_id: uuid(data.professor_id),
+    alunos: [...new Set(data.alunos.map(uuid))],
+  };
+}
+export function grade(value) {
+  if (value === null || value === "" || value === undefined) return null;
+  if (
+    !["number", "string"].includes(typeof value) ||
+    (typeof value === "string" && !value.trim())
+  )
+    throw new Error("Nota inválida.");
+  const n = typeof value === "number" ? value : Number(value.replace(",", "."));
+  if (!Number.isFinite(n) || n < 0 || n > 10)
+    throw new Error("As notas devem estar entre 0 e 10.");
+  return Math.round(n * 10) / 10;
+}
+export function mean(a, b) {
+  return Number.isFinite(a) && Number.isFinite(b)
+    ? Math.round((a + b) * 5) / 10
+    : null;
+}
+export function average(values) {
+  const valid = values.filter(Number.isFinite);
+  return valid.length
+    ? Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) / 10
+    : null;
+}
+export const formatGrade = (n) =>
+  Number.isFinite(n)
+    ? n.toLocaleString("pt-BR", {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      })
+    : "—";
+export function frequency(rows) {
+  const total = rows.length,
+    presentes = rows.filter((x) => x.status === "P").length;
+  return {
+    total,
+    presentes,
+    faltas: total - presentes,
+    percentual: total ? Math.round((presentes / total) * 100) : null,
+  };
+}
+export function diaryInput(data) {
+  const turma = uuid(data.turma),
+    kind = data.kind;
+  if (!["frequencias", "notas", "conceitos"].includes(kind))
+    throw new Error("Lançamento inválido.");
+  if (!Array.isArray(data.rows) || !data.rows.length || data.rows.length > 1000)
+    throw new Error("Selecione alunos para salvar.");
+  const bimestre = Number(data.bimestre ?? 1);
+  if (!TERMS.includes(bimestre)) throw new Error("Bimestre inválido.");
+  const seen = new Set();
+  const rows = data.rows.map((row) => {
+    const aluno_id = uuid(row.aluno_id),
+      key = `${aluno_id}:${kind === "notas" ? row.disciplina : ""}`;
+    if (seen.has(key)) throw new Error("Aluno ou disciplina repetidos.");
+    seen.add(key);
+    if (kind === "frequencias") {
+      if (!["P", "F"].includes(row.status))
+        throw new Error("Presença inválida.");
+      return {
+        aluno_id,
+        status: row.status,
+        observacao: text(row.observacao ?? "", "Observação", 0, 160),
+      };
+    }
+    if (kind === "conceitos") {
+      if (row.conceito && !CONCEPTS.includes(row.conceito))
+        throw new Error("Conceito inválido.");
+      return {
+        aluno_id,
+        conceito: row.conceito || "",
+        parecer: text(row.parecer ?? "", "Parecer", 0, 400),
+      };
+    }
+    if (!SUBJECTS.includes(row.disciplina))
+      throw new Error("Disciplina inválida.");
+    return {
+      aluno_id,
+      disciplina: row.disciplina,
+      n1: grade(row.n1),
+      n2: grade(row.n2),
+    };
+  });
+  return {
+    turma,
+    kind,
+    data: kind === "frequencias" ? date(data.data) : null,
+    bimestre,
+    rows,
+  };
+}

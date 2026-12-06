@@ -1,17 +1,28 @@
 {
   "name": "educon",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --test tests/*.test.mjs",
+    "test:db": "node --test tests/database/*.test.mjs",
+    "check": "npm test && npm run test:db && npm run build",
+    "format": "prettier --write src supabase/functions scripts tests next.config.mjs jsconfig.json package.json README.md docs",
+    "format:check": "prettier --check src supabase/functions scripts tests next.config.mjs jsconfig.json package.json README.md docs"
   },
   "devDependencies": {
-    "vite": "^8.3.4"
+    "@electric-sql/pglite": "0.3.14",
+    "prettier": "3.10.2"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.118.0"
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.0",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1"
   }
 }
