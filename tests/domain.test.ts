@@ -16,6 +16,7 @@ import {
   isRole,
   isSegment,
   objectInput,
+  forumNoticeInput,
 } from "../src/services/domain.ts";
 const id = "11111111-1111-4111-8111-111111111111";
 test("entradas externas continuam validadas em runtime após a conversão TypeScript", () => {
@@ -128,4 +129,20 @@ test("datas e senha são validadas sem coerção permissiva", () => {
   assert.equal(date("2024-02-29"), "2024-02-29");
   assert.throws(() => password("123456"));
   assert.equal(password("novaSenha123"), "novaSenha123");
+});
+test("avisos exigem conteúdo e público-alvo válido", () => {
+  assert.deepEqual(
+    forumNoticeInput({
+      content: "  Reunião às 14h  ",
+      publico_alvo: "professores",
+    }),
+    { content: "Reunião às 14h", publico_alvo: "professores" },
+  );
+  for (const input of [
+    { content: "", publico_alvo: "alunos" },
+    { content: "Aviso", publico_alvo: "todos" },
+    { content: "a".repeat(4001), publico_alvo: "ambos" },
+    null,
+  ])
+    assert.throws(() => forumNoticeInput(input));
 });

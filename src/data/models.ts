@@ -8,6 +8,7 @@ export type AttendanceModel = Row<"educon_attendance">;
 export type GradeModel = Row<"educon_grades">;
 export type ConceptModel = Row<"educon_concepts">;
 export type ForumNoticeModel = Row<"educon_forum_notices">;
+export type ForumAudience = ForumNoticeModel["publico_alvo"];
 export type DiaryRecord = AttendanceModel | GradeModel | ConceptModel;
 export type ClassStudent = Pick<
   StudentModel,

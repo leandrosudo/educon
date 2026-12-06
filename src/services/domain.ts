@@ -6,6 +6,7 @@ import {
   TERMS,
   HOME,
 } from "../data/data.ts";
+import type { ForumAudience } from "../data/models.ts";
 export * from "../data/data.ts";
 export const digits = (value: unknown) =>
   String(value ?? "").replace(/\D/g, "");
@@ -251,6 +252,23 @@ export function objectInput(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error("Dados inválidos.");
   return value as Record<string, unknown>;
+}
+export const FORUM_AUDIENCES: Record<ForumAudience, string> = {
+  alunos: "Alunos",
+  professores: "Professores",
+  ambos: "Alunos e professores",
+};
+export function isForumAudience(value: unknown): value is ForumAudience {
+  return typeof value === "string" && Object.hasOwn(FORUM_AUDIENCES, value);
+}
+export function forumNoticeInput(input: unknown) {
+  const data = objectInput(input);
+  if (!isForumAudience(data.publico_alvo))
+    throw new Error("Selecione um público-alvo válido.");
+  return {
+    content: text(data.content, "Aviso", 1, 4000),
+    publico_alvo: data.publico_alvo,
+  };
 }
 export function isRole(value: unknown): value is keyof typeof HOME {
   return typeof value === "string" && Object.hasOwn(HOME, value);
