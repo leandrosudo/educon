@@ -45,13 +45,19 @@ export default async function ForumPage() {
           </p>
         </div>
       </div>
-      {profile.perfil === "coordenacao" ? (
-        <ForumPublisher notices={notices} />
-      ) : notices.length ? (
-        <ForumTimeline notices={notices} />
+      {profile.perfil === "coordenacao" && <ForumPublisher />}
+      {notices.length ? (
+        <ForumTimeline
+          notices={notices}
+          canDelete={profile.perfil === "coordenacao"}
+        />
       ) : (
         <section className="card">
-          <Empty>Nenhum aviso publicado para você ainda.</Empty>
+          <Empty>
+            {profile.perfil === "coordenacao"
+              ? "Nenhum aviso publicado."
+              : "Nenhum aviso publicado para você ainda."}
+          </Empty>
         </section>
       )}
     </>
