@@ -24,6 +24,7 @@ export type Database = Omit<Generated, "public"> & {
       | "educon_students"
       | "educon_classes"
       | "educon_attendance"
+      | "educon_forum_notices"
     > & {
       educon_profiles: RefineTable<"educon_profiles", { perfil: Role }>;
       educon_students: RefineTable<"educon_students", { segmento: Segment }>;
@@ -34,6 +35,10 @@ export type Database = Omit<Generated, "public"> & {
       educon_attendance: RefineTable<
         "educon_attendance",
         { status: "P" | "F" }
+      >;
+      educon_forum_notices: RefineTable<
+        "educon_forum_notices",
+        { publico_alvo: "alunos" | "professores" | "ambos" }
       >;
     };
     Functions: Omit<Functions, "educon_enroll" | "educon_save_diary"> & {

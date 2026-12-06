@@ -221,6 +221,41 @@ export type Database = {
           },
         ];
       };
+      educon_forum_notices: {
+        Row: {
+          author_id: string;
+          content: string;
+          created_at: string;
+          id: string;
+          image_path: string | null;
+          publico_alvo: string;
+        };
+        Insert: {
+          author_id: string;
+          content: string;
+          created_at?: string;
+          id?: string;
+          image_path?: string | null;
+          publico_alvo: string;
+        };
+        Update: {
+          author_id?: string;
+          content?: string;
+          created_at?: string;
+          id?: string;
+          image_path?: string | null;
+          publico_alvo?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "educon_forum_notices_author_id_fkey";
+            columns: ["author_id"];
+            isOneToOne: false;
+            referencedRelation: "educon_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       educon_login_limits: {
         Row: {
           attempts: number;

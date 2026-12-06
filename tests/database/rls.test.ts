@@ -50,7 +50,7 @@ const note = (student = ids.student, n1 = 8) => ({
 before(async () => {
   db = new PGlite();
   await db.exec(
-    `create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated,anon,service_role; grant execute on function auth.uid() to authenticated,anon,service_role;`,
+    `create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated,anon,service_role; grant execute on function auth.uid() to authenticated,anon,service_role; create schema storage; create table storage.buckets(id text primary key,name text not null,public boolean not null default false,file_size_limit bigint,allowed_mime_types text[]); create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text not null references storage.buckets(id),name text not null,unique(bucket_id,name)); grant usage on schema storage to authenticated; grant select,insert,delete on storage.objects to authenticated;`,
   );
   const files = (
     await readdir(new URL("../../supabase/migrations/", import.meta.url))
@@ -302,6 +302,64 @@ test("primeiro acesso permite somente ler o próprio perfil", async () => {
     (await q("select * from public.educon_students")).rows.length,
     0,
   );
+});
+test("fórum respeita público-alvo e coordenação pode publicar", async () => {
+  await login("coord");
+  await q(
+    "insert into public.educon_forum_notices(author_id,content,publico_alvo) values($1,'Aviso para professores','professores'),($1,'Aviso para alunos','alunos'),($1,'Aviso geral','ambos')",
+    [ids.coord],
+  );
+  await rejected(
+    "insert into public.educon_forum_notices(author_id,content,publico_alvo) values($1,'Autor forjado','ambos')",
+    [ids.prof],
+  );
+  await login("prof");
+  assert.deepEqual(
+    (
+      await q(
+        "select publico_alvo from public.educon_forum_notices order by publico_alvo",
+      )
+    ).rows,
+    [{ publico_alvo: "ambos" }, { publico_alvo: "professores" }],
+  );
+  await rejected(
+    "insert into public.educon_forum_notices(author_id,content,publico_alvo) values($1,'Sem permissão','professores')",
+    [ids.prof],
+  );
+  await login("student");
+  assert.deepEqual(
+    (
+      await q(
+        "select publico_alvo from public.educon_forum_notices order by publico_alvo",
+      )
+    ).rows,
+    [{ publico_alvo: "alunos" }, { publico_alvo: "ambos" }],
+  );
+  await login("coord");
+  assert.equal(
+    (await q("select * from public.educon_forum_notices")).rows.length,
+    3,
+  );
+});
+test("imagens do fórum são privadas e só perfil autorizado as lê", async () => {
+  const noticeId = "20000000-0000-4000-8000-000000000001";
+  await login("coord");
+  await q(
+    "insert into storage.objects(bucket_id,name) values('educon-forum',$1)",
+    [`${ids.coord}/${noticeId}.png`],
+  );
+  await q(
+    "insert into public.educon_forum_notices(id,author_id,content,publico_alvo,image_path) values($1,$2,'Imagem para professores','professores',$3)",
+    [noticeId, ids.coord, `${ids.coord}/${noticeId}.png`],
+  );
+  await login("student");
+  assert.equal((await q("select * from storage.objects")).rows.length, 0);
+  await rejected(
+    "insert into storage.objects(bucket_id,name) values('educon-forum',$1)",
+    [`${ids.student}/20000000-0000-4000-8000-000000000002.png`],
+  );
+  await login("prof");
+  assert.equal((await q("select * from storage.objects")).rows.length, 1);
 });
 test("histórico impede exclusão e alteração de ano/segmento", async () => {
   await login("prof");
