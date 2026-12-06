@@ -1,7 +1,10 @@
 "use client";
+import type { SubmitEvent } from "react";
+import type { ClassModel, ClassStudent, DiaryRecord } from "@/data/models";
+import { createDiaryDraft, diaryRows } from "@/services/diary";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { saveDiaryAction } from "@/app/actions";
+import { saveDiaryAction } from "@/app/actions/diary";
 import {
   SUBJECTS,
   TERMS,
@@ -11,8 +14,8 @@ import {
   mean,
   average,
   formatGrade,
-} from "@/lib/domain.mjs";
-import { Empty, Notice, useTask, Table } from "./ui";
+} from "@/services/domain.ts";
+import { Empty, Notice, useTask, Table } from "./Ui";
 export default function Teacher({
   classes,
   selected,
@@ -21,6 +24,14 @@ export default function Teacher({
   tab,
   students,
   records,
+}: {
+  classes: ClassModel[];
+  selected?: ClassModel;
+  day: string;
+  term: number;
+  tab: "diario" | "notas";
+  students: ClassStudent[];
+  records: DiaryRecord[];
 }) {
   const router = useRouter(),
     { run, pending, notice } = useTask();
@@ -31,57 +42,47 @@ export default function Teacher({
       : selected?.segmento === "PREZINHO"
         ? "conceitos"
         : "notas";
-  const [draft, setDraft] = useState(() =>
-    Object.fromEntries(
-      students.map((s) => [
-        s.id,
-        kind === "frequencias"
-          ? {
-              status: records.find((r) => r.aluno_id === s.id)?.status || "P",
-              observacao:
-                records.find((r) => r.aluno_id === s.id)?.observacao || "",
-            }
-          : kind === "conceitos"
-            ? {
-                conceito:
-                  records.find((r) => r.aluno_id === s.id)?.conceito || "",
-                parecer:
-                  records.find((r) => r.aluno_id === s.id)?.parecer || "",
-              }
-            : Object.fromEntries(
-                SUBJECTS.map((d) => {
-                  const r = records.find(
-                    (r) => r.aluno_id === s.id && r.disciplina === d,
-                  );
-                  return [d, { n1: r?.n1 ?? "", n2: r?.n2 ?? "" }];
-                }),
-              ),
-      ]),
-    ),
-  );
+  const [draft, setDraft] = useState(() => createDiaryDraft(students, records));
   useEffect(() => {
-    const guard = (e) => {
+    const guard = (event: BeforeUnloadEvent) => {
       if (dirty) {
-        e.preventDefault();
-        e.returnValue = "";
+        event.preventDefault();
+        event.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
-  function change(id, field, value, discipline) {
+  function change(
+    id: string,
+    field: "status" | "observacao" | "conceito" | "parecer" | "n1" | "n2",
+    value: string,
+    discipline?: string,
+  ) {
     setDirty(true);
-    setDraft((prev) => ({
-      ...prev,
-      [id]: discipline
-        ? {
-            ...prev[id],
-            [discipline]: { ...prev[id][discipline], [field]: value },
-          }
-        : { ...prev[id], [field]: value },
-    }));
+    setDraft((prev) => {
+      const student = prev[id];
+      if (discipline && (field === "n1" || field === "n2")) {
+        return {
+          ...prev,
+          [id]: {
+            ...student,
+            grades: {
+              ...student.grades,
+              [discipline]: { ...student.grades[discipline], [field]: value },
+            },
+          },
+        };
+      }
+      if (field === "status") {
+        if (value !== "P" && value !== "F") return prev;
+        return { ...prev, [id]: { ...student, status: value } };
+      }
+      if (field === "n1" || field === "n2") return prev;
+      return { ...prev, [id]: { ...student, [field]: value } };
+    });
   }
-  function choose(key, value) {
+  function choose(key: string, value: string) {
     if (
       dirty &&
       !window.confirm(
@@ -98,17 +99,10 @@ export default function Teacher({
     params.set(key, value);
     router.push(`/professor?${params}`);
   }
-  async function save(event) {
+  async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const rows = students.flatMap((s) =>
-      kind === "notas"
-        ? SUBJECTS.map((disciplina) => ({
-            aluno_id: s.id,
-            disciplina,
-            ...draft[s.id][disciplina],
-          }))
-        : [{ aluno_id: s.id, ...draft[s.id] }],
-    );
+    if (!selected) return;
+    const rows = diaryRows(students, draft, kind);
     const result = await run(
       () =>
         saveDiaryAction({
@@ -124,7 +118,7 @@ export default function Teacher({
     );
     if (result) setDirty(false);
   }
-  function preview(a, b) {
+  function preview(a: string | number, b: string | number) {
     try {
       return mean(grade(a), grade(b));
     } catch {
@@ -143,7 +137,7 @@ export default function Teacher({
           </p>
         </div>
       </div>
-      {!classes.length ? (
+      {!selected ? (
         <section className="card">
           <Empty>
             Nenhuma turma vinculada ao seu usuário. Procure a coordenação.
@@ -349,7 +343,7 @@ export default function Teacher({
                                 <strong>{s.nome}</strong>
                               </td>
                               {SUBJECTS.flatMap((d) => [
-                                ...["n1", "n2"].map((n) => (
+                                ...(["n1", "n2"] as const).map((n) => (
                                   <td key={d + n}>
                                     <input
                                       type="number"
@@ -357,7 +351,7 @@ export default function Teacher({
                                       max={10}
                                       step="0.1"
                                       inputMode="decimal"
-                                      value={draft[s.id][d][n]}
+                                      value={draft[s.id].grades[d][n]}
                                       aria-label={`${n.toUpperCase()} de ${d}, ${s.nome}`}
                                       onChange={(e) =>
                                         change(s.id, n, e.target.value, d)
@@ -369,8 +363,8 @@ export default function Teacher({
                                   <output>
                                     {formatGrade(
                                       preview(
-                                        draft[s.id][d].n1,
-                                        draft[s.id][d].n2,
+                                        draft[s.id].grades[d].n1,
+                                        draft[s.id].grades[d].n2,
                                       ),
                                     )}
                                   </output>
@@ -382,8 +376,8 @@ export default function Teacher({
                                     average(
                                       SUBJECTS.map((d) =>
                                         preview(
-                                          draft[s.id][d].n1,
-                                          draft[s.id][d].n2,
+                                          draft[s.id].grades[d].n1,
+                                          draft[s.id].grades[d].n2,
                                         ),
                                       ),
                                     ),
