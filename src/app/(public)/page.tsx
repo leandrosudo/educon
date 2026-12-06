@@ -1,10 +1,11 @@
+import Image from "next/image";
 import Link from "next/link";
 export default function Home() {
   return (
     <>
       <header className="public-header">
         <Link className="brand" href="/">
-          <img src="/primeiro-sol.svg" alt="" width="46" height="46" />
+          <Image src="/primeiro-sol.svg" alt="" width={46} height={46} />
           <span>
             Primeiro Sol<small>SISTEMA EDUCON</small>
           </span>
