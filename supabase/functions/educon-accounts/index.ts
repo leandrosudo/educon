@@ -1,10 +1,13 @@
+import type { Database } from "../../../src/data/database.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import {
   accountInput,
+  objectInput,
+  isRole,
   teacherUsername,
   password,
   uuid,
-} from "../../../src/lib/domain.mjs";
+} from "../../../src/services/domain.ts";
 
 // verify_jwt=false apenas porque login não possui JWT. Todas as outras ações
 // verificam o token com Auth e consultam o perfil atual no banco (não metadata).
@@ -56,8 +59,8 @@ Deno.serve(async (request) => {
     const raw = await request.text();
     if (raw.length > 16000)
       return response({ error: "Requisição muito grande." }, 413);
-    const input = JSON.parse(raw);
-    const admin = createClient(url, serviceKey, options);
+    const input = objectInput(JSON.parse(raw));
+    const admin = createClient<Database>(url, serviceKey, options);
     if (input.action === "login") {
       const identifier = String(input.identifier || "")
         .trim()
@@ -66,7 +69,7 @@ Deno.serve(async (request) => {
         !/^[a-z0-9._-]{3,100}$/.test(identifier) ||
         typeof input.password !== "string" ||
         input.password.length > 128 ||
-        !["coordenacao", "professor", "aluno"].includes(input.role)
+        !isRole(input.role)
       )
         return response({ error: "Usuário, senha ou perfil inválidos." }, 401);
       const key = await hash(identifier);
@@ -85,7 +88,7 @@ Deno.serve(async (request) => {
         .eq("usuario", identifier)
         .maybeSingle();
       // Mesmo caminho de autenticação para usuário inexistente: evita enumeração por resposta.
-      const auth = createClient(url, anonKey, options);
+      const auth = createClient<Database>(url, anonKey, options);
       const { data, error } = await auth.auth.signInWithPassword({
         email: account?.auth_email || `${identifier}@acesso.educon.invalid`,
         password: input.password,
@@ -141,7 +144,7 @@ Deno.serve(async (request) => {
           { error: "Escolha uma senha diferente da atual." },
           400,
         );
-      const verifier = createClient(url, anonKey, options);
+      const verifier = createClient<Database>(url, anonKey, options);
       const { error } = await verifier.auth.signInWithPassword({
         email: user.email!,
         password: input.currentPassword,
@@ -182,11 +185,14 @@ Deno.serve(async (request) => {
     if (profile.perfil !== "coordenacao" || profile.primeiro_acesso)
       return response({ error: "Acesso restrito à coordenação." }, 403);
     if (input.action === "create") {
+      if (input.kind !== "aluno" && input.kind !== "professor")
+        return response({ error: "Tipo de cadastro inválido." }, 400);
       const clean = accountInput(input.kind, input.data || {});
       let username;
       if (input.kind === "aluno") {
         const { data, error } = await admin.rpc("educon_next_matricula");
         failure(error);
+        if (!data) throw new Error("Não foi possível gerar a matrícula.");
         username = data;
       } else {
         const base = teacherUsername(clean.nome);

@@ -1,3 +1,4 @@
+import type { Database } from "../src/data/database.ts";
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -14,7 +15,7 @@ if (!/^[a-z0-9._-]{3,100}$/.test(usuario))
   );
 if (nome.trim().length < 3 || nome.trim().length > 120)
   throw new Error("Nome deve ter de 3 a 120 caracteres.");
-const client = createClient(url, secret, {
+const client = createClient<Database>(url, secret, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 const { count, error: checkError } = await client
