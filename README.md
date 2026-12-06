@@ -4,15 +4,15 @@ Portal acadêmico do Colégio Primeiro Sol. Esta branch migra os fluxos implemen
 
 ## Funcionalidades
 
-| Perfil      | O que está implementado                                                                                                                                                                                                            |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Público     | Página institucional, login por usuário/matrícula e seleção de perfil                                                                                                                                                              |
-| Coordenação | Cadastro, busca e exclusão de alunos; geração de matrícula e conta; cadastro e ativação/desativação de professores; criação, edição, busca e exclusão de turmas; seleção de regente; enturmação, remoção e transferência de alunos |
-| Professor   | Consulta das próprias turmas; chamada por data, presença/falta e observação; notas N1/N2 nas cinco disciplinas e quatro bimestres; médias; conceito e parecer da Educação Infantil                                                 |
-| Aluno       | Primeiro acesso, troca de senha, boletim numérico ou conceitual, frequência, histórico por turma/ano, impressão                                                                                                                    |
-| Todos       | Sessão validada no servidor, proteção por perfil, logout, tratamento de erros e telas responsivas                                                                                                                                  |
+| Perfil      | O que está implementado                                                                                                                                                                                                                                                             |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Público     | Página institucional, login por usuário/matrícula e seleção de perfil                                                                                                                                                                                                               |
+| Coordenação | Cadastro, busca e exclusão de alunos; geração de matrícula e conta; cadastro e ativação/desativação de professores; criação, edição, busca e exclusão de turmas; seleção de regente; enturmação, remoção e transferência; publicação e exclusão de avisos com público-alvo e imagem |
+| Professor   | Consulta das próprias turmas; chamada por data, presença/falta e observação; notas N1/N2 nas cinco disciplinas e quatro bimestres; médias; conceito e parecer da Educação Infantil; leitura dos avisos destinados a professores                                                     |
+| Aluno       | Primeiro acesso, troca de senha, boletim numérico ou conceitual, frequência, histórico por turma/ano, impressão e leitura dos avisos destinados a alunos                                                                                                                            |
+| Todos       | Sessão validada no servidor, proteção por perfil, logout, tratamento de erros e telas responsivas                                                                                                                                                                                   |
 
-O detalhamento da paridade está em [docs/migracao.md](docs/migracao.md). Itens que eram somente links/alertas na versão anterior, como fórum, horários e recuperação automática por e-mail, não são apresentados como funcionalidades concluídas.
+O detalhamento da paridade está em [docs/migracao.md](docs/migracao.md). Horários e recuperação automática por e-mail, que eram somente links/alertas na versão anterior, continuam fora das funcionalidades concluídas.
 
 ## Executar
 
@@ -40,7 +40,7 @@ O Next.js precisa apenas da URL e da chave **publicável**. Chaves secretas e `s
 
 ## Banco de dados
 
-A migração está em `supabase/migrations/20261206005032_educon_nextjs.sql`. As nove tabelas da aplicação têm prefixo `educon_`. As seis tabelas experimentais antigas (`alunos`, `frequencias`, `notas`, `perfis`, `professores` e `turmas`) foram removidas pela migração `20261206143256_remove_unused_legacy_tables.sql`, após confirmar que estavam vazias e sem uso. A migração interrompe a limpeza se encontrar dados ou dependências externas, sem `CASCADE`. Os dados da antiga aplicação ficam no navegador e não são importados automaticamente. As contas de demonstração da `develop` original estão em `supabase/seed.sql`, para execução explícita pelo administrador.
+A migração inicial está em `supabase/migrations/20261206005032_educon_nextjs.sql`; a migração `20261206170000_forum_notices.sql` adiciona o fórum e o bucket privado de imagens. As dez tabelas da aplicação têm prefixo `educon_`. O bucket `educon-forum` aceita imagens JPG, PNG e WEBP de até 5 MB e é criado pela migração. As seis tabelas experimentais antigas (`alunos`, `frequencias`, `notas`, `perfis`, `professores` e `turmas`) foram removidas pela migração `20261206143256_remove_unused_legacy_tables.sql`, após confirmar que estavam vazias e sem uso. A migração interrompe a limpeza se encontrar dados ou dependências externas, sem `CASCADE`. Os dados da antiga aplicação ficam no navegador e não são importados automaticamente. As contas de demonstração da `develop` original estão em `supabase/seed.sql`, para execução explícita pelo administrador.
 
 Para um projeto novo, aplique a migração pelo fluxo oficial de migrations do Supabase. Para desenvolvimento local, o CLI usa `supabase/config.jsonc`, PostgreSQL 17 e cadastro público desabilitado.
 
@@ -93,7 +93,8 @@ Os nomes padrão são `Coordenação Educon` e usuário `coordenacao`; podem ser
 
 ## Regras e proteção dos dados
 
-- RLS em todas as nove tabelas; `educon_accounts` e `educon_login_limits` são exclusivas do servidor.
+- RLS em todas as dez tabelas; `educon_accounts` e `educon_login_limits` são exclusivas do servidor.
+- Avisos e imagens usam RLS por público-alvo; imagens ficam em bucket privado e são exibidas por URLs temporárias.
 - O papel vem de uma tabela protegida, nunca de metadata editável pelo usuário.
 - Professor desativado perde acesso aos dados mesmo com um token ainda válido.
 - Professores só lançam dados em suas turmas e para alunos vinculados a elas.

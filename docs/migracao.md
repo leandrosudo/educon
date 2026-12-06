@@ -11,6 +11,9 @@ Base: `2d2f64aa7ef15c7474306df8d93edcd057e5114d`. Implementação na branch `dev
 | UC06 — Consulta de turmas      | Lista, busca, regente, segmento, turno, ano e total de alunos                                                                                              |
 | UC07 — Alteração de turmas     | Edição de dados e alunos em transação; preservação do segmento/ano após lançamentos                                                                        |
 | UC08 — Enturmação              | Incluir, remover e transferir alunos com validação de segmento; histórico preservado                                                                       |
+| UC10 — Publicar no fórum       | Coordenação publica texto, imagem opcional e público-alvo (alunos, professores ou ambos)                                                                   |
+| UC11 — Excluir publicação      | Coordenação remove o aviso e a imagem anexada, com confirmação                                                                                             |
+| UC13 — Visualizar fórum        | Linha do tempo cronológica com leitura filtrada pelo público-alvo                                                                                          |
 | UC14 — Frequência              | Professor por turma/data; presença, falta, observação; edição sem duplicação; resumo e consulta do aluno                                                   |
 | UC15 — Notas e avaliações      | N1/N2 por disciplina/bimestre, média automática, conceito/parecer infantil, limpeza dos lançamentos e atualização do boletim                               |
 | UC18 — Consulta de boletim     | Boletim numérico/conceitual, média parcial/final, frequência, seleção de turma/ano e impressão                                                             |
@@ -29,11 +32,15 @@ A exclusão de turmas/alunos com notas ou frequência é bloqueada no banco. Iss
 
 O conceito infantil segue a regra anterior: um conceito geral por bimestre apresentado nas três áreas do boletim, mais o parecer descritivo. Não foi inventada uma avaliação separada por área.
 
-As ações de fórum, calendário/horários, mensagens e recuperação automática de senha não tinham implementação funcional na base. Elas não foram adicionadas a esta migração. O canal de recuperação indicado na tela é a coordenação.
+Calendário/horários, mensagens e recuperação automática de senha continuam sem implementação funcional. O canal de recuperação indicado na tela é a coordenação.
+
+O fórum usa a migration `20261206170000_forum_notices.sql`. A coordenação é o único perfil que publica ou exclui avisos. Professores e alunos visualizam somente o público selecionado; a coordenação visualiza todos. O bucket `educon-forum` é privado, aceita JPG/PNG/WEBP de até 5 MB e usa URLs assinadas temporárias para exibição. A ação de exclusão remove a imagem antes do registro e tenta restaurá-la se a exclusão no banco falhar.
 
 ## Validação
 
 `npm run check` executa testes de domínio, testes de banco e build de produção. Os testes de banco aplicam o SQL completo em PostgreSQL via PGlite e exercitam os papéis anônimo, coordenação, professor e aluno; não são mocks de consultas.
+
+Os testes também verificam a filtragem de avisos por público-alvo, as permissões de publicação/exclusão e a leitura autorizada das imagens privadas.
 
 As verificações incluem acesso entre perfis, professor inativo, primeiro acesso, notas inválidas, compatibilidade de segmento, histórico, chamadas únicas e rollback de lotes inválidos. Os testes usam uma implementação mínima de `auth.uid()` para simular JWTs; não substituem os testes de integração com o serviço Auth real.
 
