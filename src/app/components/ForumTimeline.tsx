@@ -1,10 +1,11 @@
+import Image from "next/image";
 import type { ForumNoticeModel } from "@/data/models";
 import { FORUM_AUDIENCES } from "@/services/domain.ts";
 
 export default function ForumTimeline({
   notices,
 }: {
-  notices: ForumNoticeModel[];
+  notices: (ForumNoticeModel & { imageUrl: string | null })[];
 }) {
   return (
     <section className="forum-list" aria-label="Avisos publicados">
@@ -26,6 +27,16 @@ export default function ForumTimeline({
             </span>
           </header>
           <p className="forum-post-content">{notice.content}</p>
+          {notice.imageUrl && (
+            <Image
+              className="forum-post-image"
+              src={notice.imageUrl}
+              alt="Imagem anexada ao aviso"
+              width={1200}
+              height={800}
+              unoptimized
+            />
+          )}
         </article>
       ))}
     </section>

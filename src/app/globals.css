@@ -763,6 +763,16 @@ td:first-child {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.forum-post-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 520px;
+  margin-top: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  object-fit: contain;
+}
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

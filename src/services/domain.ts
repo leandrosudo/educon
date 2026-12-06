@@ -258,6 +258,17 @@ export const FORUM_AUDIENCES: Record<ForumAudience, string> = {
   professores: "Professores",
   ambos: "Alunos e professores",
 };
+export const FORUM_IMAGE_BUCKET = "educon-forum";
+export const FORUM_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const FORUM_IMAGE_EXTENSIONS = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+} as const;
+type ForumImageType = keyof typeof FORUM_IMAGE_EXTENSIONS;
+function isForumImageType(value: string): value is ForumImageType {
+  return Object.hasOwn(FORUM_IMAGE_EXTENSIONS, value);
+}
 export function isForumAudience(value: unknown): value is ForumAudience {
   return typeof value === "string" && Object.hasOwn(FORUM_AUDIENCES, value);
 }
@@ -269,6 +280,36 @@ export function forumNoticeInput(input: unknown) {
     content: text(data.content, "Aviso", 1, 4000),
     publico_alvo: data.publico_alvo,
   };
+}
+export function forumImageInput(value: unknown) {
+  if (value === null) return null;
+  if (typeof File === "undefined" || !(value instanceof File))
+    throw new Error("Arquivo de imagem inválido.");
+  if (value.size === 0 && value.name === "") return null;
+  if (value.size === 0) throw new Error("A imagem está vazia.");
+  if (value.size > FORUM_IMAGE_MAX_BYTES)
+    throw new Error("A imagem deve ter no máximo 5 MB.");
+  if (!isForumImageType(value.type))
+    throw new Error("Use uma imagem nos formatos JPG, PNG ou WEBP.");
+  const extension = FORUM_IMAGE_EXTENSIONS[value.type];
+  return { file: value, extension, contentType: value.type };
+}
+export function forumImageSignatureValid(
+  contentType: string,
+  bytes: Uint8Array,
+) {
+  if (contentType === "image/png")
+    return [137, 80, 78, 71, 13, 10, 26, 10].every(
+      (byte, index) => bytes[index] === byte,
+    );
+  if (contentType === "image/jpeg")
+    return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+  if (contentType === "image/webp")
+    return (
+      String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
+      String.fromCharCode(...bytes.slice(8, 12)) === "WEBP"
+    );
+  return false;
 }
 export function isRole(value: unknown): value is keyof typeof HOME {
   return typeof value === "string" && Object.hasOwn(HOME, value);

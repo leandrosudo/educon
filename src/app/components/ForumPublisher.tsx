@@ -51,6 +51,16 @@ export default function ForumPublisher() {
               ))}
             </select>
           </label>
+          <label>
+            Imagem (opcional, até 5 MB)
+            <input
+              type="file"
+              name="imagem"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={pending}
+            />
+            <small className="muted">Formatos aceitos: JPG, PNG e WEBP.</small>
+          </label>
           <div className="modal-footer">
             <button type="submit" disabled={pending}>
               {pending ? "Publicando…" : "Publicar aviso"}

@@ -17,6 +17,9 @@ import {
   isSegment,
   objectInput,
   forumNoticeInput,
+  forumImageInput,
+  forumImageSignatureValid,
+  FORUM_IMAGE_MAX_BYTES,
 } from "../src/services/domain.ts";
 const id = "11111111-1111-4111-8111-111111111111";
 test("entradas externas continuam validadas em runtime após a conversão TypeScript", () => {
@@ -145,4 +148,35 @@ test("avisos exigem conteúdo e público-alvo válido", () => {
     null,
   ])
     assert.throws(() => forumNoticeInput(input));
+});
+test("imagens do fórum aceitam somente formatos seguros e tamanho limitado", () => {
+  assert.equal(forumImageInput(null), null);
+  assert.equal(
+    forumImageInput(new File(["image"], "aviso.webp", { type: "image/webp" }))
+      ?.extension,
+    "webp",
+  );
+  assert.throws(() =>
+    forumImageInput(
+      new File(["image"], "aviso.svg", { type: "image/svg+xml" }),
+    ),
+  );
+  assert.throws(() =>
+    forumImageInput(
+      new File([new Uint8Array(FORUM_IMAGE_MAX_BYTES + 1)], "aviso.png", {
+        type: "image/png",
+      }),
+    ),
+  );
+  assert.equal(
+    forumImageSignatureValid(
+      "image/png",
+      new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+    ),
+    true,
+  );
+  assert.equal(
+    forumImageSignatureValid("image/png", new Uint8Array([1, 2, 3])),
+    false,
+  );
 });
