@@ -3,6 +3,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { before, after, beforeEach, afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 let db: PGlite;
+let forumMigration: string;
 const ids = Object.fromEntries(
   ["coord", "prof", "other", "student", "otherStudent", "infant", "first"].map(
     (name, i) => [
@@ -50,7 +51,7 @@ const note = (student = ids.student, n1 = 8) => ({
 before(async () => {
   db = new PGlite();
   await db.exec(
-    `create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated,anon,service_role; grant execute on function auth.uid() to authenticated,anon,service_role; create schema storage; create table storage.buckets(id text primary key,name text not null,public boolean not null default false,file_size_limit bigint,allowed_mime_types text[]); create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text not null references storage.buckets(id),name text not null,unique(bucket_id,name)); grant usage on schema storage to authenticated; grant select,insert,delete on storage.objects to authenticated;`,
+    `create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated,anon,service_role; grant execute on function auth.uid() to authenticated,anon,service_role; create schema storage; create table storage.buckets(id text primary key,name text not null,public boolean not null default false,file_size_limit bigint,allowed_mime_types text[]); create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text not null references storage.buckets(id),name text not null,unique(bucket_id,name)); alter table storage.objects enable row level security; grant usage on schema storage to authenticated; grant select,insert,delete on storage.objects to authenticated;`,
   );
   const files = (
     await readdir(new URL("../../supabase/migrations/", import.meta.url))
@@ -64,6 +65,13 @@ before(async () => {
         "utf8",
       ),
     );
+  forumMigration = await readFile(
+    new URL(
+      "../../supabase/migrations/20261206170000_forum_notices.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
   for (const [name, id] of Object.entries(ids)) {
     await q("insert into auth.users values($1)", [id]);
     const kind =
@@ -339,6 +347,20 @@ test("fórum respeita público-alvo e coordenação pode publicar", async () => 
   assert.equal(
     (await q("select * from public.educon_forum_notices")).rows.length,
     3,
+  );
+});
+test("migration do fórum pode ser reaplicada sem apagar avisos", async () => {
+  await login("coord");
+  await q(
+    "insert into public.educon_forum_notices(author_id,content,publico_alvo) values($1,'Aviso preservado','ambos')",
+    [ids.coord],
+  );
+  await db.exec("reset role");
+  await db.exec(forumMigration);
+  await login("coord");
+  assert.equal(
+    (await q("select * from public.educon_forum_notices")).rows.length,
+    1,
   );
 });
 test("imagens do fórum são privadas e só perfil autorizado as lê", async () => {
