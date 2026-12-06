@@ -1,0 +1,114 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  validCpf,
+  teacherUsername,
+  accountInput,
+  classInput,
+  diaryInput,
+  grade,
+  mean,
+  average,
+  frequency,
+  date,
+  password,
+  today,
+} from "../src/lib/domain.mjs";
+const id = "11111111-1111-4111-8111-111111111111";
+test("CPF: dígitos verificadores e sequências repetidas", () => {
+  assert.equal(validCpf("529.982.247-25"), true);
+  for (const s of ["11111111111", "12345678900", "52998224724", ""])
+    assert.equal(validCpf(s), false);
+});
+test("login de professor normaliza acentos e exige sobrenome", () => {
+  assert.equal(teacherUsername("Prof. João da Conceição"), "joao.conceicao");
+  assert.throws(() => teacherUsername("João"));
+});
+test("cadastro valida nascimento, CPF, telefone, e-mail e segmento", () => {
+  const base = {
+    nome: "Aluno Teste",
+    email: "RESPONSAVEL@example.com",
+    telefone: "(83) 99999-2222",
+    segmento: "FUNDAMENTAL_1",
+    nascimento: "2018-02-01",
+    responsavel: "Responsável Teste",
+  };
+  assert.equal(accountInput("aluno", base).email, "responsavel@example.com");
+  for (const patch of [
+    { nascimento: "2018-02-31" },
+    { nascimento: "2999-01-01" },
+    { segmento: "INVENTADO" },
+    { telefone: "1234" },
+    { email: "abc" },
+  ])
+    assert.throws(() => accountInput("aluno", { ...base, ...patch }));
+  assert.throws(() => accountInput("coordenacao", base));
+});
+test("turmas: nome compatível, UUIDs, turno e ano", () => {
+  const data = {
+    nome: "1º Ano A",
+    segmento: "FUNDAMENTAL_1",
+    turno: "Matutino",
+    ano: 2026,
+    professor_id: id,
+    alunos: [id, id],
+  };
+  assert.equal(classInput(data).alunos.length, 1);
+  assert.throws(() => classInput({ ...data, segmento: "PREZINHO" }));
+  assert.throws(() => classInput({ ...data, ano: "NaN" }));
+});
+test("notas vazias não são zero; médias exigem N1 e N2 e arredondam", () => {
+  assert.equal(grade(""), null);
+  assert.equal(grade("7,5"), 7.5);
+  assert.equal(mean(null, 10), null);
+  assert.equal(mean(0, 10), 5);
+  assert.equal(mean(7.3, 7.6), 7.5);
+  assert.equal(average([null, 8, 6]), 7);
+  assert.equal(average([null]), null);
+  for (const n of [NaN, Infinity, -1, 11, "texto", true])
+    assert.throws(() => grade(n));
+});
+test("lotes validam duplicação, conceitos, disciplinas, bimestre e limites", () => {
+  const base = {
+    turma: id,
+    kind: "notas",
+    bimestre: 1,
+    rows: [{ aluno_id: id, disciplina: "Matemática", n1: "8,5", n2: "" }],
+  };
+  assert.equal(diaryInput(base).rows[0].n1, 8.5);
+  assert.throws(() =>
+    diaryInput({ ...base, rows: [...base.rows, ...base.rows] }),
+  );
+  assert.throws(() => diaryInput({ ...base, bimestre: 5 }));
+  assert.throws(() =>
+    diaryInput({ ...base, rows: [{ ...base.rows[0], n1: 15 }] }),
+  );
+  assert.throws(() =>
+    diaryInput({
+      ...base,
+      kind: "conceitos",
+      rows: [{ aluno_id: id, conceito: "xyz" }],
+    }),
+  );
+  assert.throws(() =>
+    diaryInput({
+      ...base,
+      kind: "frequencias",
+      data: today(),
+      rows: [{ aluno_id: id, status: "X" }],
+    }),
+  );
+});
+test("frequência: zero aulas é ausência de dados, não 0%", () => {
+  assert.equal(frequency([]).percentual, null);
+  assert.deepEqual(
+    frequency([{ status: "P" }, { status: "F" }, { status: "P" }]),
+    { total: 3, presentes: 2, faltas: 1, percentual: 67 },
+  );
+});
+test("datas e senha são validadas sem coerção permissiva", () => {
+  assert.throws(() => date("2026-02-29"));
+  assert.equal(date("2024-02-29"), "2024-02-29");
+  assert.throws(() => password("123456"));
+  assert.equal(password("novaSenha123"), "novaSenha123");
+});

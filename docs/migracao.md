@@ -1,0 +1,38 @@
+# Paridade com a develop
+
+Base: `2d2f64aa7ef15c7474306df8d93edcd057e5114d`. Implementação na branch `develop-nextjs`.
+
+| UC                             | Implementação                                                                                                                                              |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UC01 — Autenticação            | Login por perfil/usuário, Supabase Auth, cookies SSR, renovação, validação no servidor, primeiro acesso, alteração de senha e logout                       |
+| UC03 — Cadastro de alunos      | Dados do aluno/responsável, segmento, data de nascimento, contato, matrícula sequencial, conta de acesso, senha temporária, busca e exclusão sem histórico |
+| UC04 — Cadastro de professores | Nome, CPF validado, telefone, e-mail, unicidade, usuário normalizado, senha temporária, ativação/desativação                                               |
+| UC05 — Criação de turmas       | Infantil/Fundamental I, nomes permitidos, turno, ano, professor ativo e seleção de alunos compatíveis                                                      |
+| UC06 — Consulta de turmas      | Lista, busca, regente, segmento, turno, ano e total de alunos                                                                                              |
+| UC07 — Alteração de turmas     | Edição de dados e alunos em transação; preservação do segmento/ano após lançamentos                                                                        |
+| UC08 — Enturmação              | Incluir, remover e transferir alunos com validação de segmento; histórico preservado                                                                       |
+| UC14 — Frequência              | Professor por turma/data; presença, falta, observação; edição sem duplicação; resumo e consulta do aluno                                                   |
+| UC15 — Notas e avaliações      | N1/N2 por disciplina/bimestre, média automática, conceito/parecer infantil, limpeza dos lançamentos e atualização do boletim                               |
+| UC18 — Consulta de boletim     | Boletim numérico/conceitual, média parcial/final, frequência, seleção de turma/ano e impressão                                                             |
+
+## Ajustes necessários na migração
+
+A versão anterior guardava contas e senhas em `localStorage`/`sessionStorage`. A nova versão usa Supabase Auth e RLS. Os dados existentes em navegadores não foram enviados ao servidor. Caso existam cadastros reais nesses navegadores, uma importação deve ser planejada separadamente, sem importar senhas antigas em texto puro.
+
+As senhas iniciais deixaram de ser matrícula ou combinações previsíveis de nome/telefone. A matrícula passou a usar ano + sequência de seis dígitos. Contatos familiares podem compartilhar e-mail; login continua sendo matrícula/usuário.
+
+Foi removido o fallback que mostrava todas as turmas quando um professor não tinha vínculo. Neste caso, a tela apresenta uma mensagem para procurar a coordenação.
+
+A exclusão de turmas/alunos com notas ou frequência é bloqueada no banco. Isso evita perda de histórico que a versão local permitia. Turmas sem histórico podem ser excluídas e os alunos ficam sem turma.
+
+O conceito infantil segue a regra anterior: um conceito geral por bimestre apresentado nas três áreas do boletim, mais o parecer descritivo. Não foi inventada uma avaliação separada por área.
+
+As ações de fórum, calendário/horários, mensagens e recuperação automática de senha não tinham implementação funcional na base. Elas não foram adicionadas a esta migração. O canal de recuperação indicado na tela é a coordenação.
+
+## Validação
+
+`npm run check` executa testes de domínio, testes de banco e build de produção. Os testes de banco aplicam o SQL completo em PostgreSQL via PGlite e exercitam os papéis anônimo, coordenação, professor e aluno; não são mocks de consultas.
+
+As verificações incluem acesso entre perfis, professor inativo, primeiro acesso, notas inválidas, compatibilidade de segmento, histórico, chamadas únicas e rollback de lotes inválidos. Os testes usam uma implementação mínima de `auth.uid()` para simular JWTs; não substituem os testes de integração com o serviço Auth real.
+
+O projeto Supabase foi inspecionado antes da alteração: não havia usuários nem dados escolares. O esquema remoto foi instalado via SQL Editor após expiração das confirmações do conector. O registro manual em tabelas internas de histórico foi bloqueado pela revisão automática e não foi executado. O aplicativo funciona sem esse ajuste, mas o histórico deve ser conciliado pelo CLI antes de automatizar futuras migrações.

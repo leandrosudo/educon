@@ -1,0 +1,293 @@
+import { PGlite } from "@electric-sql/pglite";
+import { readFile, readdir } from "node:fs/promises";
+import { before, after, beforeEach, afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+let db;
+const ids = Object.fromEntries(
+  ["coord", "prof", "other", "student", "otherStudent", "infant", "first"].map(
+    (name, i) => [
+      name,
+      `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+    ],
+  ),
+);
+const c1 = "10000000-0000-4000-8000-000000000001",
+  c2 = "10000000-0000-4000-8000-000000000002",
+  c3 = "10000000-0000-4000-8000-000000000003";
+const q = (sql, params = []) => db.query(sql, params);
+async function login(name, role = "authenticated") {
+  await db.exec(`reset role; set role ${role};`);
+  await q("select set_config('request.jwt.claim.sub',$1,false)", [
+    ids[name] || "",
+  ]);
+}
+async function rejected(sql, params = []) {
+  await db.exec("savepoint rejected");
+  await assert.rejects(q(sql, params));
+  await db.exec("rollback to rejected");
+}
+async function diary(rows, kind = "notas", turma = c1, term = 1) {
+  return q("select public.educon_save_diary($1,$2,$3,$4,$5)", [
+    turma,
+    kind,
+    kind === "frequencias" ? "2026-03-05" : null,
+    term,
+    JSON.stringify(rows),
+  ]);
+}
+const note = (student = ids.student, n1 = 8) => ({
+  aluno_id: student,
+  disciplina: "Matemática",
+  n1,
+  n2: 6,
+});
+before(async () => {
+  db = new PGlite();
+  await db.exec(
+    `create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated,anon,service_role; grant execute on function auth.uid() to authenticated,anon,service_role;`,
+  );
+  const files = (
+    await readdir(new URL("../../supabase/migrations/", import.meta.url))
+  )
+    .filter((x) => x.endsWith(".sql"))
+    .sort();
+  for (const file of files)
+    await db.exec(
+      await readFile(
+        new URL(`../../supabase/migrations/${file}`, import.meta.url),
+        "utf8",
+      ),
+    );
+  for (const [name, id] of Object.entries(ids)) {
+    await q("insert into auth.users values($1)", [id]);
+    const kind =
+      name === "coord"
+        ? "coordenacao"
+        : ["prof", "other"].includes(name)
+          ? "professor"
+          : "aluno";
+    await q(
+      "insert into public.educon_profiles(id,nome,perfil,primeiro_acesso) values($1,$2,$3,$4)",
+      [id, `Teste ${name}`, kind, name === "first"],
+    );
+  }
+  for (const name of ["prof", "other"])
+    await q(
+      "insert into public.educon_teachers(id,nome,email,cpf,telefone) values($1,$2,$3,$4,$5)",
+      [
+        ids[name],
+        `Teste ${name}`,
+        `${name}@example.invalid`,
+        name === "prof" ? "52998224725" : "11144477735",
+        "83999992222",
+      ],
+    );
+  for (const [id, nome, segmento, prof] of [
+    [c1, "1º Ano A", "FUNDAMENTAL_1", ids.prof],
+    [c2, "2º Ano A", "FUNDAMENTAL_1", ids.other],
+    [c3, "Infantil 1", "PREZINHO", ids.prof],
+  ])
+    await q(
+      "insert into public.educon_classes(id,nome,segmento,turno,ano,professor_id) values($1,$2,$3,'Matutino',2026,$4)",
+      [id, nome, segmento, prof],
+    );
+  for (const [name, turma] of [
+    ["student", c1],
+    ["otherStudent", c2],
+    ["infant", c3],
+    ["first", c1],
+  ])
+    await q(
+      "insert into public.educon_students(id,matricula,nome,segmento,nascimento,responsavel,telefone,email,turma_id) values($1,$2,$3,$4,'2018-01-01','Responsável Teste','83999992222','test@example.invalid',$5)",
+      [
+        ids[name],
+        `2026${name}`,
+        `Teste ${name}`,
+        name === "infant" ? "PREZINHO" : "FUNDAMENTAL_1",
+        turma,
+      ],
+    );
+});
+after(() => db?.close());
+beforeEach(() => db.exec("begin"));
+afterEach(async () => {
+  await db.exec("rollback");
+  await db.exec("reset role");
+});
+test("anônimo não lê cadastros nem executa operações", async () => {
+  await login("", "anon");
+  await rejected("select * from public.educon_students");
+  await rejected("select public.educon_save_class('{}')");
+});
+test("aluno vê somente seu cadastro e turma, sem privilégios administrativos", async () => {
+  await login("student");
+  const r = await q("select id from public.educon_students");
+  assert.deepEqual(r.rows, [{ id: ids.student }]);
+  assert.equal((await q("select * from public.educon_classes")).rows.length, 1);
+  await rejected("select * from public.educon_accounts");
+  await rejected("update public.educon_profiles set perfil='coordenacao'");
+  await rejected("select public.educon_next_matricula()");
+});
+test("professor vê somente suas turmas e alunos", async () => {
+  await login("prof");
+  assert.equal((await q("select * from public.educon_classes")).rows.length, 2);
+  assert.equal(
+    (
+      await q("select * from public.educon_students where id=$1", [
+        ids.otherStudent,
+      ])
+    ).rows.length,
+    0,
+  );
+});
+test("notas são persistidas, atualizadas e limpas sem duplicação", async () => {
+  await login("prof");
+  await diary([note()]);
+  await diary([note(ids.student, 9)]);
+  let r = await q("select * from public.educon_grades");
+  assert.equal(r.rows.length, 1);
+  assert.equal(Number(r.rows[0].n1), 9);
+  await diary([{ ...note(), n1: null, n2: null }]);
+  assert.equal((await q("select * from public.educon_grades")).rows.length, 0);
+});
+test("professor não lança notas para aluno ou turma de outro professor", async () => {
+  await login("prof");
+  await rejected("select public.educon_save_diary($1,'notas',null,1,$2)", [
+    c2,
+    JSON.stringify([note(ids.otherStudent)]),
+  ]);
+  await rejected(
+    "insert into public.educon_grades(turma_id,aluno_id,bimestre,disciplina,n1) values($1,$2,1,'Matemática',7)",
+    [c1, ids.otherStudent],
+  );
+});
+test("lote inválido é atômico: nenhuma nota é gravada pela metade", async () => {
+  await login("prof");
+  await rejected("select public.educon_save_diary($1,'notas',null,1,$2)", [
+    c1,
+    JSON.stringify([note(), { ...note(ids.first), n1: 11 }]),
+  ]);
+  assert.equal((await q("select * from public.educon_grades")).rows.length, 0);
+});
+test("chamada é única por aluno/data e rejeita outro ano", async () => {
+  await login("prof");
+  await diary([{ aluno_id: ids.student, status: "P" }], "frequencias");
+  await diary(
+    [{ aluno_id: ids.student, status: "F", observacao: "Justificada" }],
+    "frequencias",
+  );
+  const r = await q("select * from public.educon_attendance");
+  assert.equal(r.rows.length, 1);
+  assert.equal(r.rows[0].status, "F");
+  await rejected(
+    "select public.educon_save_diary($1,'frequencias','2025-01-01',1,$2)",
+    [c1, JSON.stringify([{ aluno_id: ids.student, status: "P" }])],
+  );
+});
+test("conceitos infantis são salvos, e nota numérica no Infantil é rejeitada", async () => {
+  await login("prof");
+  await diary(
+    [
+      {
+        aluno_id: ids.infant,
+        conceito: "Em Desenvolvimento",
+        parecer: "Progresso observado.",
+      },
+    ],
+    "conceitos",
+    c3,
+  );
+  assert.equal(
+    (await q("select * from public.educon_concepts")).rows.length,
+    1,
+  );
+  await rejected("select public.educon_save_diary($1,'notas',null,1,$2)", [
+    c3,
+    JSON.stringify([note(ids.infant)]),
+  ]);
+});
+test("coordenação enturma e impede incompatibilidade entre segmentos", async () => {
+  await login("coord");
+  await rejected("select public.educon_enroll($1,$2)", [ids.student, c3]);
+  await q("select public.educon_enroll($1,null)", [ids.student]);
+  assert.equal(
+    (
+      await q("select turma_id from public.educon_students where id=$1", [
+        ids.student,
+      ])
+    ).rows[0].turma_id,
+    null,
+  );
+  await q("select public.educon_enroll($1,$2)", [ids.student, c2]);
+});
+test("turma e vínculos são salvos em uma transação", async () => {
+  await login("coord");
+  await q("select public.educon_save_class($1)", [
+    JSON.stringify({
+      id: c1,
+      nome: "1º Ano B",
+      segmento: "FUNDAMENTAL_1",
+      turno: "Vespertino",
+      ano: 2026,
+      professor_id: ids.prof,
+      alunos: [ids.student],
+    }),
+  ]);
+  assert.equal(
+    (
+      await q("select turma_id from public.educon_students where id=$1", [
+        ids.first,
+      ])
+    ).rows[0].turma_id,
+    null,
+  );
+  assert.equal(
+    (await q("select nome from public.educon_classes where id=$1", [c1]))
+      .rows[0].nome,
+    "1º Ano B",
+  );
+});
+test("professor desativado perde acesso mesmo com identidade ainda válida", async () => {
+  await q("update public.educon_profiles set ativo=false where id=$1", [
+    ids.prof,
+  ]);
+  await login("prof");
+  assert.equal((await q("select * from public.educon_classes")).rows.length, 0);
+  await rejected("select public.educon_save_diary($1,'notas',null,1,$2)", [
+    c1,
+    JSON.stringify([note()]),
+  ]);
+});
+test("primeiro acesso permite somente ler o próprio perfil", async () => {
+  await login("first");
+  assert.equal(
+    (await q("select * from public.educon_profiles")).rows.length,
+    1,
+  );
+  assert.equal(
+    (await q("select * from public.educon_students")).rows.length,
+    0,
+  );
+});
+test("histórico impede exclusão e alteração de ano/segmento", async () => {
+  await login("prof");
+  await diary([note()]);
+  await login("coord");
+  await rejected("delete from public.educon_classes where id=$1", [c1]);
+  await rejected("update public.educon_classes set ano=2027 where id=$1", [c1]);
+  await db.exec("reset role");
+  await rejected("delete from auth.users where id=$1", [ids.student]);
+});
+test("boletim histórico continua acessível ao aluno após transferência", async () => {
+  await login("prof");
+  await diary([note()]);
+  await login("coord");
+  await q("select public.educon_enroll($1,$2)", [ids.student, c2]);
+  await login("student");
+  assert.equal((await q("select * from public.educon_classes")).rows.length, 2);
+  assert.equal((await q("select * from public.educon_grades")).rows.length, 1);
+  assert.equal(
+    (await q("update public.educon_grades set n1=10 returning id")).rows.length,
+    0,
+  );
+});
