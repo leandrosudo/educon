@@ -1,9 +1,10 @@
-export const dynamic = "force-dynamic";
 import Link from "next/link";
-import { PasswordForm } from "@/components/auth-forms";
-import { requireProfile } from "@/lib/auth";
-import { HOME } from "@/lib/domain.mjs";
-import { logoutAction } from "@/app/actions";
+import { PasswordForm } from "@/app/components/AuthForms";
+import { requireProfile } from "@/services/auth";
+import { HOME } from "@/services/domain.ts";
+import { logoutAction } from "@/app/actions/auth";
+
+export const dynamic = "force-dynamic";
 export default async function ChangePassword() {
   const { profile } = await requireProfile(null, true);
   return (

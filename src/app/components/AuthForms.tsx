@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { loginAction, passwordAction } from "@/app/actions";
+import { loginAction, passwordAction } from "@/app/actions/auth";
 export function LoginForm() {
   const [state, action, pending] = useActionState(loginAction, {});
   return (
@@ -47,7 +47,7 @@ export function LoginForm() {
     </form>
   );
 }
-export function PasswordForm({ first }) {
+export function PasswordForm({ first }: { first: boolean }) {
   const [state, action, pending] = useActionState(passwordAction, {});
   return (
     <form action={action} className="stack">

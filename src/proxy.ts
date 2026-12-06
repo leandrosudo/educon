@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
+import type { Database } from "@/data/database";
+import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-export async function proxy(request) {
+export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   response.headers.set("Cache-Control", "private, no-store");
   if (
@@ -8,7 +10,7 @@ export async function proxy(request) {
     !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
   )
     return response;
-  const client = createServerClient(
+  const client = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {

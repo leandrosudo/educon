@@ -1,15 +1,25 @@
-export const dynamic = "force-dynamic";
+import Image from "next/image";
+import { singleParam, type SearchParams } from "@/data/models";
 import Link from "next/link";
-import { LoginForm } from "@/components/auth-forms";
-import { configured } from "@/lib/supabase";
+import { LoginForm } from "@/app/components/AuthForms";
+import { configured } from "@/services/supabase";
+
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Acessar o portal" };
-export default async function Login({ searchParams }) {
-  const query = await searchParams;
+export default async function Login({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
+  const params = await searchParams;
+  const query = Object.fromEntries(
+    Object.entries(params).map(([key, value]) => [key, singleParam(value)]),
+  );
   return (
     <main className="auth-page" id="conteudo">
       <div className="auth-aside">
         <Link className="brand" href="/">
-          <img src="/primeiro-sol.svg" width="60" height="60" alt="" />
+          <Image src="/primeiro-sol.svg" width={60} height={60} alt="" />
           <span>
             Primeiro Sol<small>SISTEMA EDUCON</small>
           </span>
