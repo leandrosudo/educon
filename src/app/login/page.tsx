@@ -39,7 +39,13 @@ export default async function Login({
       </div>
       <div className="auth-main">
         <div className="auth-card">
-          <p className="eyebrow">PORTAL ACADÊMICO</p>
+          <Link className="login-brand" href="/" aria-label="EDUCON — início">
+            <Image src="/educon.svg" width={44} height={44} alt="" />
+            <span>
+              <strong>EDUCON</strong>
+              <small>PLATAFORMA ACADÊMICA</small>
+            </span>
+          </Link>
           <h2>Que bom ter você aqui.</h2>
           <p className="muted">Acesse sua conta para continuar.</p>
           {!configured() ? (

@@ -25,8 +25,18 @@ export default function ForumTimeline({
                 }).format(new Date(item.created_at))}
               </time>
             </div>
-            <span className="badge">{FORUM_AUDIENCES[item.publico_alvo]}</span>
-            {canDelete && <ForumNoticeDelete notice={item} />}
+            {canDelete ? (
+              <div className="forum-post-actions">
+                <span className="badge">
+                  {FORUM_AUDIENCES[item.publico_alvo]}
+                </span>
+                <ForumNoticeDelete notice={item} />
+              </div>
+            ) : (
+              <span className="badge">
+                {FORUM_AUDIENCES[item.publico_alvo]}
+              </span>
+            )}
           </header>
           <p className="forum-post-content">{item.content}</p>
           {item.imageUrl && (

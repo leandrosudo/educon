@@ -113,7 +113,6 @@ export default function Coordinator({
           <h1>{labels[tab]}</h1>
           <p className="muted">Organize a escola e acompanhe cada etapa.</p>
         </div>
-        <span className="date-badge">Colégio Primeiro Sol</span>
       </div>
       <nav className="tabs" aria-label="Áreas da coordenação">
         {Object.entries(labels).map(([key, label]) => (
