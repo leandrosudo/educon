@@ -25,7 +25,7 @@ export default async function TeacherPage({ searchParams }) {
   const term = TERMS.includes(Number(query.bimestre))
     ? Number(query.bimestre)
     : 1;
-  const tab = "diario";
+  const tab = query.tab === "notas" ? "notas" : "diario";
   let students = [],
     records = [];
   if (selected) {

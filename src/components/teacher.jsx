@@ -160,6 +160,14 @@ export default function Teacher({
             >
               Frequência
             </button>
+            <button
+              role="tab"
+              aria-selected={tab === "notas"}
+              disabled={pending}
+              onClick={() => choose("tab", "notas")}
+            >
+              Notas e avaliações
+            </button>
           </div>
           <Notice value={notice} />
           <section className="card">
@@ -272,7 +280,122 @@ export default function Teacher({
                       ))}
                     </Table>
                   )}
-
+                  {kind === "conceitos" && (
+                    <Table
+                      headers={["Aluno", "Conceito", "Parecer descritivo"]}
+                    >
+                      {students.map((s) => (
+                        <tr key={s.id}>
+                          <td>
+                            <strong>{s.nome}</strong>
+                          </td>
+                          <td>
+                            <select
+                              aria-label={`Conceito de ${s.nome}`}
+                              value={draft[s.id].conceito}
+                              onChange={(e) =>
+                                change(s.id, "conceito", e.target.value)
+                              }
+                            >
+                              <option value="">Sem conceito</option>
+                              {CONCEPTS.map((c) => (
+                                <option key={c}>{c}</option>
+                              ))}
+                            </select>
+                          </td>
+                          <td>
+                            <textarea
+                              aria-label={`Parecer de ${s.nome}`}
+                              maxLength={400}
+                              rows={3}
+                              value={draft[s.id].parecer}
+                              onChange={(e) =>
+                                change(s.id, "parecer", e.target.value)
+                              }
+                              placeholder="Desenvolvimento no bimestre"
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </Table>
+                  )}
+                  {kind === "notas" && (
+                    <div className="table-wrap">
+                      <table className="grade-table">
+                        <thead>
+                          <tr>
+                            <th rowSpan={2}>Aluno</th>
+                            {SUBJECTS.map((d) => (
+                              <th key={d} colSpan={3} scope="colgroup">
+                                {d}
+                              </th>
+                            ))}
+                            <th rowSpan={2}>Média geral</th>
+                          </tr>
+                          <tr>
+                            {SUBJECTS.flatMap((d) =>
+                              ["N1", "N2", "Média"].map((n) => (
+                                <th key={d + n} scope="col">
+                                  {n}
+                                </th>
+                              )),
+                            )}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {students.map((s) => (
+                            <tr key={s.id}>
+                              <td>
+                                <strong>{s.nome}</strong>
+                              </td>
+                              {SUBJECTS.flatMap((d) => [
+                                ...["n1", "n2"].map((n) => (
+                                  <td key={d + n}>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={10}
+                                      step="0.1"
+                                      inputMode="decimal"
+                                      value={draft[s.id][d][n]}
+                                      aria-label={`${n.toUpperCase()} de ${d}, ${s.nome}`}
+                                      onChange={(e) =>
+                                        change(s.id, n, e.target.value, d)
+                                      }
+                                    />
+                                  </td>
+                                )),
+                                <td key={d + "mean"}>
+                                  <output>
+                                    {formatGrade(
+                                      preview(
+                                        draft[s.id][d].n1,
+                                        draft[s.id][d].n2,
+                                      ),
+                                    )}
+                                  </output>
+                                </td>,
+                              ])}
+                              <td>
+                                <strong>
+                                  {formatGrade(
+                                    average(
+                                      SUBJECTS.map((d) =>
+                                        preview(
+                                          draft[s.id][d].n1,
+                                          draft[s.id][d].n2,
+                                        ),
+                                      ),
+                                    ),
+                                  )}
+                                </strong>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                   <div className="save-bar">
                     <p className="muted small">
                       {kind === "frequencias"
