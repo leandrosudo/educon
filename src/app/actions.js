@@ -151,3 +151,22 @@ export async function manageAccountAction(action, id, active) {
     return { error: error.message };
   }
 }
+export async function saveDiaryAction(input) {
+  const { client } = await requireProfile(["professor"]);
+  try {
+    const data = diaryInput(input);
+    const { error } = await client.rpc("educon_save_diary", {
+      p_turma: data.turma,
+      p_kind: data.kind,
+      p_date: data.data,
+      p_bimestre: data.bimestre,
+      p_rows: data.rows,
+    });
+    databaseError(error);
+    revalidatePath("/professor");
+    revalidatePath("/aluno");
+    return { ok: true };
+  } catch (error) {
+    return { error: error.message };
+  }
+}
