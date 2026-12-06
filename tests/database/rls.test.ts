@@ -360,6 +360,41 @@ test("imagens do fórum são privadas e só perfil autorizado as lê", async () 
   );
   await login("prof");
   assert.equal((await q("select * from storage.objects")).rows.length, 1);
+  assert.equal(
+    (
+      await q(
+        "delete from storage.objects where bucket_id='educon-forum' returning id",
+      )
+    ).rows.length,
+    0,
+  );
+  assert.equal(
+    (
+      await q(
+        "delete from public.educon_forum_notices where id=$1 returning id",
+        [noticeId],
+      )
+    ).rows.length,
+    0,
+  );
+  await login("coord");
+  assert.equal(
+    (
+      await q(
+        "delete from storage.objects where bucket_id='educon-forum' returning id",
+      )
+    ).rows.length,
+    1,
+  );
+  assert.equal(
+    (
+      await q(
+        "delete from public.educon_forum_notices where id=$1 returning id",
+        [noticeId],
+      )
+    ).rows.length,
+    1,
+  );
 });
 test("histórico impede exclusão e alteração de ano/segmento", async () => {
   await login("prof");

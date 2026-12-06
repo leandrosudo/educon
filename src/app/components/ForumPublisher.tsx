@@ -1,11 +1,21 @@
 "use client";
+import { useState } from "react";
 import type { SubmitEvent } from "react";
-import { publishForumNoticeAction } from "@/app/actions/forum";
+import type { ForumNoticeModel } from "@/data/models";
+import {
+  deleteForumNoticeAction,
+  publishForumNoticeAction,
+} from "@/app/actions/forum";
 import { FORUM_AUDIENCES } from "@/services/domain.ts";
-import { Notice, useTask } from "./Ui";
+import { Empty, Modal, Notice, useTask } from "./Ui";
 
-export default function ForumPublisher() {
-  const { run, pending, notice } = useTask();
+export default function ForumPublisher({
+  notices,
+}: {
+  notices: ForumNoticeModel[];
+}) {
+  const { run, pending, notice, setNotice } = useTask();
+  const [selected, setSelected] = useState<ForumNoticeModel | null>(null);
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -15,6 +25,15 @@ export default function ForumPublisher() {
       "Aviso publicado.",
     );
     if (result) form.reset();
+  }
+
+  async function confirmDelete() {
+    if (!selected) return;
+    const result = await run(
+      () => deleteForumNoticeAction(selected.id),
+      "Aviso excluído.",
+    );
+    if (result) setSelected(null);
   }
 
   return (
@@ -29,7 +48,7 @@ export default function ForumPublisher() {
         </div>
       </div>
       <section className="card">
-        <Notice value={notice} />
+        {!selected && <Notice value={notice} />}
         <form className="stack" onSubmit={submit}>
           <label>
             Texto do aviso
@@ -68,6 +87,85 @@ export default function ForumPublisher() {
           </div>
         </form>
       </section>
+      <section className="card">
+        <div className="section-heading">
+          <div>
+            <h2>Avisos publicados</h2>
+            <p className="muted small">
+              Gerencie as publicações da linha do tempo.
+            </p>
+          </div>
+        </div>
+        {notices.length ? (
+          <div className="forum-list">
+            {notices.map((item) => (
+              <article className="forum-post card" key={item.id}>
+                <header className="forum-post-header">
+                  <div>
+                    <strong>
+                      {FORUM_AUDIENCES[item.publico_alvo]}
+                      {item.image_path ? " · Com imagem" : ""}
+                    </strong>
+                    <time dateTime={item.created_at}>
+                      {new Intl.DateTimeFormat("pt-BR", {
+                        dateStyle: "long",
+                        timeStyle: "short",
+                        timeZone: "America/Fortaleza",
+                      }).format(new Date(item.created_at))}
+                    </time>
+                  </div>
+                  <button
+                    className="danger ghost"
+                    disabled={pending}
+                    onClick={() => {
+                      setNotice(null);
+                      setSelected(item);
+                    }}
+                  >
+                    Excluir
+                  </button>
+                </header>
+                <p className="forum-post-content">{item.content}</p>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <Empty>Nenhum aviso publicado.</Empty>
+        )}
+      </section>
+      {selected && (
+        <Modal
+          title="Excluir aviso"
+          close={() => {
+            if (!pending) setSelected(null);
+          }}
+          busy={pending}
+        >
+          <Notice value={notice} />
+          <p>Deseja excluir este aviso?</p>
+          <p className="muted">
+            {selected.image_path
+              ? "A imagem anexada também será removida do armazenamento."
+              : "Esta ação remove o aviso da linha do tempo."}
+          </p>
+          <div className="modal-footer">
+            <button
+              className="secondary"
+              onClick={() => setSelected(null)}
+              disabled={pending}
+            >
+              Cancelar
+            </button>
+            <button
+              className="danger-button"
+              onClick={confirmDelete}
+              disabled={pending}
+            >
+              {pending ? "Excluindo…" : "Confirmar exclusão"}
+            </button>
+          </div>
+        </Modal>
+      )}
     </>
   );
 }
