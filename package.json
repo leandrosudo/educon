@@ -11,11 +11,20 @@
     "test:db": "node --test tests/database/*.test.mjs",
     "check": "npm test && npm run test:db && npm run build",
     "format": "prettier --write src supabase/functions scripts tests next.config.mjs jsconfig.json package.json README.md docs",
-    "format:check": "prettier --check src supabase/functions scripts tests next.config.mjs jsconfig.json package.json README.md docs"
+    "format:check": "prettier --check src supabase/functions scripts tests next.config.mjs jsconfig.json package.json README.md docs",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "eslint . --max-warnings=0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.14",
-    "prettier": "3.10.2"
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.0",
+    "prettier": "3.10.2",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

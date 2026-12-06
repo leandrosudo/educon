@@ -1,0 +1,34 @@
+import type { Role, Row } from "./database.ts";
+
+export type ProfileModel = Row<"educon_profiles">;
+export type StudentModel = Row<"educon_students">;
+export type TeacherModel = Row<"educon_teachers"> & { ativo: boolean };
+export type ClassModel = Row<"educon_classes">;
+export type AttendanceModel = Row<"educon_attendance">;
+export type GradeModel = Row<"educon_grades">;
+export type ConceptModel = Row<"educon_concepts">;
+export type DiaryRecord = AttendanceModel | GradeModel | ConceptModel;
+export type ClassStudent = Pick<
+  StudentModel,
+  "id" | "nome" | "matricula" | "turma_id"
+>;
+export type AccountKind = Exclude<Role, "coordenacao">;
+export type Credentials = {
+  usuario: string;
+  senha: string;
+  perfil: AccountKind;
+};
+export type ActionResult<T extends object = Record<never, never>> =
+  ({ ok: true; error?: never } & T) | { error: string; ok?: never };
+export type FormState = { error?: string };
+export type NoticeValue =
+  { error: string; message?: never } | { message: string; error?: never };
+export type SearchParams = Promise<
+  Record<string, string | string[] | undefined>
+>;
+
+export function singleParam(
+  value: string | string[] | undefined,
+): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}

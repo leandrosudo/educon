@@ -29,3 +29,6 @@ supabase/.temp/
 *.njsproj
 *.sln
 *.sw?
+
+*.tsbuildinfo
+next-env.d.ts
