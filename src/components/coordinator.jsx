@@ -8,6 +8,7 @@ const labels = {
   inicio: "Visão geral",
   alunos: "Alunos",
   professores: "Professores",
+  turmas: "Turmas",
 };
 export default function Coordinator({ data, initialTab }) {
   const tab = labels[initialTab] ? initialTab : "inicio";
@@ -113,7 +114,7 @@ export default function Coordinator({ data, initialTab }) {
         <section className="card">
           <div className="section-heading">
             <h2>{labels[tab]}</h2>
-            {tab !== "enturmar" && (
+            {tab !== "enturmar" && tab !== "turmas" && (
               <button
                 onClick={() =>
                   open(
@@ -219,6 +220,49 @@ export default function Coordinator({ data, initialTab }) {
                       >
                         {t.ativo ? "Desativar" : "Ativar"}
                       </button>
+                    </td>
+                  </tr>
+                ))}
+            </Table>
+          )}
+          {tab === "turmas" && (
+            <Table
+              headers={[
+                "Turma",
+                "Segmento / turno",
+                "Professor regente",
+                "Alunos",
+                "Ações",
+              ]}
+            >
+              {classes
+                .filter((c) =>
+                  matches(
+                    search,
+                    c.nome,
+                    c.ano,
+                    teachers.find((t) => t.id === c.professor_id)?.nome,
+                  ),
+                )
+                .map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <strong>{c.nome}</strong>
+                      <small>Ano letivo {c.ano}</small>
+                    </td>
+                    <td>
+                      {SEGMENTS[c.segmento]}
+                      <small>{c.turno}</small>
+                    </td>
+                    <td>
+                      {teachers.find((t) => t.id === c.professor_id)?.nome ||
+                        "—"}
+                    </td>
+                    <td>
+                      {students.filter((s) => s.turma_id === c.id).length}
+                    </td>
+                    <td>
+                      <div className="row-actions"></div>
                     </td>
                   </tr>
                 ))}
