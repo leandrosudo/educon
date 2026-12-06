@@ -66,7 +66,7 @@ Uma conta inicial já foi criada no projeto Educon. As credenciais são entregue
 Para **outro projeto vazio**, o script abaixo usa a API administrativa oficial. Crie um arquivo local ignorado pelo Git, como `.env.admin.local`, com `SUPABASE_SECRET_KEY`. Não envie essa chave ao navegador nem ao repositório.
 
 ```bash
-node --env-file=.env.local --env-file=.env.admin.local scripts/create-coordinator.mjs
+node --import tsx --env-file=.env.local --env-file=.env.admin.local scripts/create-coordinator.ts
 ```
 
 Os nomes padrão são `Coordenação Educon` e usuário `coordenacao`; podem ser substituídos por `COORDENADOR_NOME` e `COORDENADOR_USUARIO`. O script se recusa a alterar um projeto que já possui coordenação. A senha temporária aparece somente no terminal.
@@ -83,14 +83,38 @@ Os nomes padrão são `Coordenação Educon` e usuário `coordenacao`; podem ser
 - Operações em lote são transacionais. Se uma linha falha, o lote não fica parcialmente salvo.
 - Matrículas são reservadas por sequência no banco, evitando colisões entre cadastros simultâneos. Lacunas após falhas são normais.
 
-## Estrutura
+## Estrutura TypeScript
 
-- `src/app`: páginas, Server Actions e CSS.
-- `src/components`: componentes React dos painéis e formulários.
-- `src/lib`: sessão, cliente Supabase e regras compartilhadas.
-- `src/proxy.js`: renovação de sessão e respostas privadas sem cache.
+A organização segue exclusivamente o exemplo [invest-app-next](https://github.com/franciscodnn/pw2-2026-2/tree/main/examples/nextjs/invest-app-next): App Router em `src/app`, componentes com nomes PascalCase em `src/app/components`, modelos em `src/data` e integração em `src/services`.
+
+- `src/app/(public)/page.tsx`: página institucional.
+- `src/app/(portal)/layout.tsx`: layout compartilhado e protegido da coordenação, professor e aluno. Os grupos não alteram as URLs.
+- `src/app/login` e `src/app/alterar-senha`: telas de autenticação.
+- `src/app/components`: painéis, formulários tipados e componentes reutilizáveis em TSX.
+- `src/app/actions`: Server Actions em TS, separadas por autenticação, coordenação e diário.
+- `src/data/data.ts`: constantes escolares; `models.ts`: modelos e contratos de componentes.
+- `src/data/database.generated.ts`: tipos gerados do esquema público real do projeto Educon. `database.ts` refina os CHECKs e os argumentos SQL que aceitam `null`.
+- `src/services`: cliente Supabase tipado, sessão e validações compartilhadas.
+- `src/proxy.ts`: renovação de sessão e respostas privadas sem cache.
 - `supabase/migrations`: tabelas, constraints, RLS, triggers e operações transacionais.
-- `supabase/functions`: operações administrativas de contas.
-- `tests`: regras de domínio e testes reais de PostgreSQL/RLS via PGlite, sem depender de credenciais.
+- `supabase/functions`: função de contas em TypeScript, com configuração própria do Deno.
+- `tests`: testes TypeScript das regras de domínio e de PostgreSQL/RLS via PGlite, sem credenciais.
+
+Páginas e componentes usam `.tsx`; serviços, modelos, testes e scripts usam `.ts`, pois não contêm JSX. O ESLint mantém `eslint.config.mjs`, como no exemplo. O projeto usa `strict: true` e `allowJs: false`, sem `any` ou supressões de tipos no código da aplicação. As permissões continuam verificadas no servidor e por RLS. O CSS e a identidade visual do Educon foram preservados.
+
+```bash
+npm run typecheck  # Tipos das rotas e TypeScript estrito
+npm run lint       # ESLint Next.js + TypeScript, sem avisos
+npm run check      # Tipos, lint, testes de domínio, RLS e build
+npm run format:check
+```
+
+Para verificar a Edge Function separadamente com Deno 2:
+
+```bash
+deno check --config supabase/functions/educon-accounts/deno.json supabase/functions/educon-accounts/index.ts
+```
+
+O `tsconfig.json` do Next exclui a função porque ela executa no Deno; ela tem sua própria checagem estrita. Depois de mudanças no esquema, gere novamente `database.generated.ts` e confira os refinamentos em `database.ts`. A conversão TypeScript não altera o esquema do banco.
 
 Os caminhos HTML antigos redirecionam para as novas rotas. A implementação Vite anterior continua disponível no histórico da `develop`.

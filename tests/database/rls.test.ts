@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFile, readdir } from "node:fs/promises";
 import { before, after, beforeEach, afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-let db;
+let db: PGlite;
 const ids = Object.fromEntries(
   ["coord", "prof", "other", "student", "otherStudent", "infant", "first"].map(
     (name, i) => [
@@ -14,19 +14,25 @@ const ids = Object.fromEntries(
 const c1 = "10000000-0000-4000-8000-000000000001",
   c2 = "10000000-0000-4000-8000-000000000002",
   c3 = "10000000-0000-4000-8000-000000000003";
-const q = (sql, params = []) => db.query(sql, params);
-async function login(name, role = "authenticated") {
+const q = (sql: string, params: unknown[] = []) =>
+  db.query<Record<string, unknown>>(sql, params);
+async function login(name: string, role = "authenticated") {
   await db.exec(`reset role; set role ${role};`);
   await q("select set_config('request.jwt.claim.sub',$1,false)", [
     ids[name] || "",
   ]);
 }
-async function rejected(sql, params = []) {
+async function rejected(sql: string, params: unknown[] = []) {
   await db.exec("savepoint rejected");
   await assert.rejects(q(sql, params));
   await db.exec("rollback to rejected");
 }
-async function diary(rows, kind = "notas", turma = c1, term = 1) {
+async function diary(
+  rows: Record<string, unknown>[],
+  kind = "notas",
+  turma = c1,
+  term = 1,
+) {
   return q("select public.educon_save_diary($1,$2,$3,$4,$5)", [
     turma,
     kind,
@@ -144,7 +150,7 @@ test("notas são persistidas, atualizadas e limpas sem duplicação", async () =
   await login("prof");
   await diary([note()]);
   await diary([note(ids.student, 9)]);
-  let r = await q("select * from public.educon_grades");
+  const r = await q("select * from public.educon_grades");
   assert.equal(r.rows.length, 1);
   assert.equal(Number(r.rows[0].n1), 9);
   await diary([{ ...note(), n1: null, n2: null }]);

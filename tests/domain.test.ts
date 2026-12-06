@@ -13,8 +13,23 @@ import {
   date,
   password,
   today,
-} from "../src/lib/domain.mjs";
+  isRole,
+  isSegment,
+  objectInput,
+} from "../src/services/domain.ts";
 const id = "11111111-1111-4111-8111-111111111111";
+test("entradas externas continuam validadas em runtime após a conversão TypeScript", () => {
+  for (const value of [null, undefined, [], "dados", 42]) {
+    assert.throws(() => objectInput(value));
+    assert.throws(() => accountInput("aluno", value));
+    assert.throws(() => classInput(value));
+    assert.throws(() => diaryInput(value));
+  }
+  assert.equal(isRole("professor"), true);
+  assert.equal(isRole("toString"), false);
+  assert.equal(isSegment("PREZINHO"), true);
+  assert.equal(isSegment("constructor"), false);
+});
 test("CPF: dígitos verificadores e sequências repetidas", () => {
   assert.equal(validCpf("529.982.247-25"), true);
   for (const s of ["11111111111", "12345678900", "52998224724", ""])
