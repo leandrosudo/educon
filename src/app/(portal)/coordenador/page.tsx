@@ -1,11 +1,19 @@
+import { singleParam, type SearchParams } from "@/data/models";
+import { requireProfile, allRows } from "@/services/auth";
+import Coordinator from "@/app/components/Coordinator";
+
 export const dynamic = "force-dynamic";
-import { requireProfile, allRows } from "@/lib/auth";
-import Shell from "@/components/shell";
-import Coordinator from "@/components/coordinator";
 export const metadata = { title: "Coordenação" };
-export default async function CoordinatorPage({ searchParams }) {
-  const { client, profile } = await requireProfile(["coordenacao"]);
-  const query = await searchParams;
+export default async function CoordinatorPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
+  const { client } = await requireProfile(["coordenacao"]);
+  const params = await searchParams;
+  const query = Object.fromEntries(
+    Object.entries(params).map(([key, value]) => [key, singleParam(value)]),
+  );
   const [students, teachers, classes, profiles] = await Promise.all([
     allRows(() =>
       client.from("educon_students").select("*").order("nome").order("id"),
@@ -34,12 +42,10 @@ export default async function CoordinatorPage({ searchParams }) {
     })),
   };
   return (
-    <Shell profile={profile}>
-      <Coordinator
-        key={query.tab || "inicio"}
-        data={data}
-        initialTab={query.tab}
-      />
-    </Shell>
+    <Coordinator
+      key={query.tab || "inicio"}
+      data={data}
+      initialTab={query.tab}
+    />
   );
 }

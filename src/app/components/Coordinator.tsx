@@ -1,4 +1,14 @@
 "use client";
+import type { SubmitEvent } from "react";
+import type {
+  AccountKind,
+  Credentials,
+  StudentModel,
+  ClassModel,
+  TeacherModel,
+} from "@/data/models";
+import { AccountForm } from "./AccountForm";
+import { ClassForm } from "./ClassForm";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -7,9 +17,9 @@ import {
   enrollAction,
   deleteClassAction,
   manageAccountAction,
-} from "@/app/actions";
-import { SEGMENTS, CLASS_NAMES, matches, today } from "@/lib/domain.mjs";
-import { Empty, Modal, Notice, useTask, Field, Table } from "./ui";
+} from "@/app/actions/coordinator";
+import { SEGMENTS, matches } from "@/services/domain.ts";
+import { Empty, Modal, Notice, useTask, Table } from "./Ui";
 const labels = {
   inicio: "Visão geral",
   alunos: "Alunos",
@@ -17,27 +27,48 @@ const labels = {
   professores: "Professores",
   enturmar: "Enturmação",
 };
-export default function Coordinator({ data, initialTab }) {
-  const tab = labels[initialTab] ? initialTab : "inicio";
+type CoordinatorTab = keyof typeof labels;
+type CoordinatorData = {
+  students: StudentModel[];
+  teachers: TeacherModel[];
+  classes: ClassModel[];
+};
+type CoordinatorModal =
+  | { type: "account"; kind: AccountKind }
+  | { type: "class"; record?: ClassModel }
+  | { type: "delete"; kind: "aluno"; record: StudentModel }
+  | { type: "delete"; kind: "turma"; record: ClassModel };
+function isTab(value: string | undefined): value is CoordinatorTab {
+  return value !== undefined && Object.hasOwn(labels, value);
+}
+export default function Coordinator({
+  data,
+  initialTab,
+}: {
+  data: CoordinatorData;
+  initialTab?: string;
+}) {
+  const tab = isTab(initialTab) ? initialTab : "inicio";
   const [search, setSearch] = useState(""),
-    [modal, setModal] = useState(null),
-    [credentials, setCredentials] = useState(null),
+    [modal, setModal] = useState<CoordinatorModal | null>(null),
+    [credentials, setCredentials] = useState<Credentials | null>(null),
     [target, setTarget] = useState("");
   const { students, teachers, classes } = data;
   const { run, pending, notice, setNotice } = useTask();
-  const className = (id) => {
+  const className = (id: string | null) => {
     const c = classes.find((c) => c.id === id);
     return c ? `${c.nome} · ${c.ano}` : "Não enturmado";
   };
-  const open = (value) => {
+  const open = (value: CoordinatorModal) => {
     setNotice(null);
     setModal(value);
   };
   const close = () => {
     if (!pending) setModal(null);
   };
-  async function submitAccount(event) {
+  async function submitAccount(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (modal?.type !== "account") return;
     const data = Object.fromEntries(new FormData(event.currentTarget));
     const result = await run(
       () => createAccountAction(modal.kind, data),
@@ -48,8 +79,9 @@ export default function Coordinator({ data, initialTab }) {
       setCredentials(result.credentials);
     }
   }
-  async function submitClass(event) {
+  async function submitClass(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (modal?.type !== "class") return;
     const form = new FormData(event.currentTarget);
     const result = await run(
       () =>
@@ -63,6 +95,7 @@ export default function Coordinator({ data, initialTab }) {
     if (result) setModal(null);
   }
   async function confirmDelete() {
+    if (modal?.type !== "delete") return;
     const result = await run(
       () =>
         modal.kind === "aluno"
@@ -417,79 +450,12 @@ export default function Coordinator({ data, initialTab }) {
         >
           <Notice value={notice} />
           {modal.type === "account" && (
-            <form className="stack" onSubmit={submitAccount}>
-              <div className="form-grid">
-                <Field
-                  label="Nome completo"
-                  name="nome"
-                  required
-                  minLength={3}
-                  maxLength={120}
-                />
-                <Field
-                  label="E-mail de contato"
-                  name="email"
-                  type="email"
-                  required
-                  maxLength={254}
-                />
-                <Field
-                  label="Telefone com DDD"
-                  name="telefone"
-                  type="tel"
-                  required
-                  maxLength={20}
-                />
-                {modal.kind === "professor" ? (
-                  <Field label="CPF" name="cpf" required maxLength={14} />
-                ) : (
-                  <>
-                    <Field
-                      label="Data de nascimento"
-                      name="nascimento"
-                      type="date"
-                      required
-                      max={today()}
-                      min="1900-01-01"
-                    />
-                    <Field
-                      label="Nome do responsável"
-                      name="responsavel"
-                      required
-                      minLength={3}
-                      maxLength={120}
-                    />
-                    <label>
-                      Segmento
-                      <select name="segmento">
-                        {Object.entries(SEGMENTS).map(([id, label]) => (
-                          <option key={id} value={id}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </>
-                )}
-              </div>
-              <p className="muted small">
-                O usuário e a senha temporária serão exibidos após o cadastro. A
-                troca de senha será obrigatória no primeiro acesso.
-              </p>
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={close}
-                  disabled={pending}
-                >
-                  Cancelar
-                </button>
-                <button disabled={pending}>
-                  {pending ? "Cadastrando…" : "Cadastrar"}
-                </button>
-              </div>
-            </form>
+            <AccountForm
+              kind={modal.kind}
+              pending={pending}
+              onSubmit={submitAccount}
+              close={close}
+            />
           )}
           {modal.type === "class" && (
             <ClassForm
@@ -558,153 +524,20 @@ export default function Coordinator({ data, initialTab }) {
     </>
   );
 }
-function Stat({ title, value, hint }) {
+function Stat({
+  title,
+  value,
+  hint,
+}: {
+  title: string;
+  value: number;
+  hint: string;
+}) {
   return (
     <article className="stat">
       <p>{title}</p>
       <strong>{value}</strong>
       <small>{hint}</small>
     </article>
-  );
-}
-function ClassForm({ record, students, teachers, pending, submit, close }) {
-  const [segment, setSegment] = useState(record?.segmento || "PREZINHO"),
-    [search, setSearch] = useState("");
-  const [selected, setSelected] = useState(
-    students.filter((s) => record && s.turma_id === record.id).map((s) => s.id),
-  );
-  const eligible = students.filter(
-    (s) => s.segmento === segment && (!s.turma_id || s.turma_id === record?.id),
-  );
-  return (
-    <form className="stack" onSubmit={submit}>
-      <div className="form-grid">
-        <label>
-          Segmento
-          <select
-            name="segmento"
-            value={segment}
-            onChange={(e) => {
-              setSegment(e.target.value);
-              setSelected([]);
-            }}
-          >
-            {Object.entries(SEGMENTS).map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Turma
-          <select
-            key={segment}
-            name="nome"
-            defaultValue={
-              record?.segmento === segment
-                ? record.nome
-                : CLASS_NAMES[segment][0]
-            }
-          >
-            {CLASS_NAMES[segment].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Turno
-          <select name="turno" defaultValue={record?.turno || "Matutino"}>
-            <option>Matutino</option>
-            <option>Vespertino</option>
-          </select>
-        </label>
-        <Field
-          label="Ano letivo"
-          name="ano"
-          type="number"
-          min={2000}
-          max={2100}
-          defaultValue={record?.ano || Number(today().slice(0, 4))}
-          required
-        />
-        <label className="span-2">
-          Professor regente
-          <select
-            name="professor_id"
-            defaultValue={record?.professor_id || ""}
-            required
-          >
-            <option value="">Selecione um professor ativo</option>
-            {teachers
-              .filter((t) => t.ativo)
-              .map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.nome}
-                </option>
-              ))}
-          </select>
-        </label>
-      </div>
-      {!teachers.some((t) => t.ativo) && (
-        <p className="notice error">
-          Cadastre ou ative um professor antes de criar a turma.
-        </p>
-      )}
-      <fieldset>
-        <legend>Alunos da turma · {selected.length} selecionados</legend>
-        <label>
-          Buscar alunos
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
-        <div className="student-options">
-          {eligible.map((s) => (
-            <label
-              key={s.id}
-              className="check-option"
-              hidden={!matches(search, s.nome, s.matricula)}
-            >
-              <input
-                type="checkbox"
-                name="alunos"
-                value={s.id}
-                checked={selected.includes(s.id)}
-                onChange={(e) =>
-                  setSelected((prev) =>
-                    e.target.checked
-                      ? [...prev, s.id]
-                      : prev.filter((id) => id !== s.id),
-                  )
-                }
-              />
-              <span>
-                {s.nome}
-                <small>{s.matricula}</small>
-              </span>
-            </label>
-          ))}
-          {!eligible.length && (
-            <p className="muted">Nenhum aluno disponível neste segmento.</p>
-          )}
-        </div>
-      </fieldset>
-      <div className="modal-footer">
-        <button
-          type="button"
-          className="secondary"
-          onClick={close}
-          disabled={pending}
-        >
-          Cancelar
-        </button>
-        <button disabled={pending || !teachers.some((t) => t.ativo)}>
-          {pending ? "Salvando…" : "Salvar turma"}
-        </button>
-      </div>
-    </form>
   );
 }
