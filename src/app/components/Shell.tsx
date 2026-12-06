@@ -65,6 +65,7 @@ export default function Shell({
                 <Link href="/coordenador/avisos">▤ &nbsp; Publicar aviso</Link>
               </>
             )}
+            <Link href="/forum">▤ &nbsp; Fórum de avisos</Link>
             <Link href="/alterar-senha">⚿ &nbsp; Alterar senha</Link>
           </nav>
           <div className="sidebar-foot">

@@ -735,6 +735,34 @@ td:first-child {
 .empty p {
   margin: 0;
 }
+.forum-list {
+  display: grid;
+  gap: 18px;
+}
+.forum-post {
+  margin: 0;
+}
+.forum-post-header,
+.forum-post-header > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.forum-post-header > div {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 2px;
+}
+.forum-post-header time {
+  color: var(--muted);
+  font-size: 12px;
+}
+.forum-post-content {
+  margin: 22px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
