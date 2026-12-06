@@ -91,6 +91,19 @@ export async function createAccountAction(kind, input) {
     return { error: error.message };
   }
 }
+export async function saveClassAction(input) {
+  const { client } = await requireProfile(["coordenacao"]);
+  try {
+    const data = classInput(input);
+    const { error } = await client.rpc("educon_save_class", { p_data: data });
+    databaseError(error);
+    revalidatePath("/coordenador");
+    revalidatePath("/professor");
+    return { ok: true };
+  } catch (error) {
+    return { error: error.message };
+  }
+}
 
 export async function manageAccountAction(action, id, active) {
   const { client } = await requireProfile(["coordenacao"]);
