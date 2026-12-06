@@ -1,0 +1,69 @@
+import Link from "next/link";
+import { logoutAction } from "@/app/actions";
+import { HOME } from "@/lib/domain.mjs";
+export default function Shell({ profile, children }) {
+  const roleNames = {
+    coordenacao: "Coordenação",
+    professor: "Professor",
+    aluno: "Aluno",
+  };
+  return (
+    <div className="app-shell">
+      <header className="app-header">
+        <Link className="brand" href={HOME[profile.perfil]}>
+          <img src="/primeiro-sol.svg" width="40" height="40" alt="" />
+          <span>
+            Primeiro Sol<small>PORTAL ACADÊMICO</small>
+          </span>
+        </Link>
+        <div className="header-user">
+          <span className="avatar">
+            {profile.nome
+              .split(" ")
+              .filter(Boolean)
+              .map((x) => x[0])
+              .slice(0, 2)
+              .join("")}
+          </span>
+          <div>
+            <strong>{profile.nome}</strong>
+            <small>{roleNames[profile.perfil]}</small>
+          </div>
+          <form action={logoutAction}>
+            <button className="ghost">Sair ↗</button>
+          </form>
+        </div>
+      </header>
+      <div className="app-body">
+        <aside className="sidebar">
+          <p className="eyebrow">
+            ESPAÇO {roleNames[profile.perfil].toUpperCase()}
+          </p>
+          <nav aria-label="Menu principal">
+            <Link href={HOME[profile.perfil]}>▦ &nbsp; Meu painel</Link>
+            {profile.perfil === "coordenacao" && (
+              <>
+                <Link href="/coordenador?tab=alunos">♙ &nbsp; Alunos</Link>
+                <Link href="/coordenador?tab=turmas">▤ &nbsp; Turmas</Link>
+                <Link href="/coordenador?tab=professores">
+                  ♧ &nbsp; Professores
+                </Link>
+                <Link href="/coordenador?tab=enturmar">
+                  ⇄ &nbsp; Enturmação
+                </Link>
+              </>
+            )}
+            <Link href="/alterar-senha">⚿ &nbsp; Alterar senha</Link>
+          </nav>
+          <div className="sidebar-foot">
+            <img src="/educon.svg" alt="Educon" width="100" height="40" />
+            <small>Educação que conecta.</small>
+          </div>
+        </aside>
+        <main id="conteudo" className="workspace">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
