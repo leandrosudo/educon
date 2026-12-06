@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useState } from "react";
 import type { SubmitEvent } from "react";
 import type { ForumNoticeModel } from "@/data/models";
@@ -12,7 +13,7 @@ import { Empty, Modal, Notice, useTask } from "./Ui";
 export default function ForumPublisher({
   notices,
 }: {
-  notices: ForumNoticeModel[];
+  notices: (ForumNoticeModel & { imageUrl: string | null })[];
 }) {
   const { run, pending, notice, setNotice } = useTask();
   const [selected, setSelected] = useState<ForumNoticeModel | null>(null);
@@ -38,17 +39,16 @@ export default function ForumPublisher({
 
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">COMUNICAÇÃO ESCOLAR</p>
-          <h1>Publicar aviso</h1>
-          <p className="muted">
-            Compartilhe uma informação com alunos, professores ou ambos.
-          </p>
-        </div>
-      </div>
       <section className="card">
         {!selected && <Notice value={notice} />}
+        <div className="section-heading">
+          <div>
+            <h2>Publicar aviso</h2>
+            <p className="muted small">
+              Compartilhe uma informação com alunos, professores ou ambos.
+            </p>
+          </div>
+        </div>
         <form className="stack" onSubmit={submit}>
           <label>
             Texto do aviso
@@ -126,6 +126,16 @@ export default function ForumPublisher({
                   </button>
                 </header>
                 <p className="forum-post-content">{item.content}</p>
+                {item.imageUrl && (
+                  <Image
+                    className="forum-post-image"
+                    src={item.imageUrl}
+                    alt="Imagem anexada ao aviso"
+                    width={1200}
+                    height={800}
+                    unoptimized
+                  />
+                )}
               </article>
             ))}
           </div>

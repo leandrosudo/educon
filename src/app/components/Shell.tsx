@@ -62,7 +62,6 @@ export default function Shell({
                 <Link href="/coordenador?tab=enturmar">
                   ⇄ &nbsp; Enturmação
                 </Link>
-                <Link href="/coordenador/avisos">▤ &nbsp; Publicar aviso</Link>
               </>
             )}
             <Link href="/forum">▤ &nbsp; Fórum de avisos</Link>

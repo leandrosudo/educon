@@ -1,4 +1,5 @@
 import { Empty } from "@/app/components/Ui";
+import ForumPublisher from "@/app/components/ForumPublisher";
 import ForumTimeline from "@/app/components/ForumTimeline";
 import { requireProfile, allRows } from "@/services/auth";
 import { FORUM_IMAGE_BUCKET } from "@/services/domain.ts";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Fórum de avisos" };
 
 export default async function ForumPage() {
-  const { client } = await requireProfile([
+  const { client, profile } = await requireProfile([
     "coordenacao",
     "professor",
     "aluno",
@@ -38,11 +39,15 @@ export default async function ForumPage() {
           <p className="eyebrow">COMUNICAÇÃO ESCOLAR</p>
           <h1>Fórum de avisos</h1>
           <p className="muted">
-            Acompanhe as informações publicadas pela coordenação.
+            {profile.perfil === "coordenacao"
+              ? "Publique avisos e acompanhe as publicações da comunidade."
+              : "Acompanhe as informações publicadas pela coordenação."}
           </p>
         </div>
       </div>
-      {notices.length ? (
+      {profile.perfil === "coordenacao" ? (
+        <ForumPublisher notices={notices} />
+      ) : notices.length ? (
         <ForumTimeline notices={notices} />
       ) : (
         <section className="card">
