@@ -40,11 +40,11 @@ O Next.js precisa apenas da URL e da chave **publicável**. Chaves secretas e `s
 
 ## Banco de dados
 
-A migração está em `supabase/migrations/20261206005032_educon_nextjs.sql`. As tabelas da aplicação têm prefixo `educon_`; as seis tabelas experimentais antigas do projeto foram preservadas. Os dados da antiga aplicação ficam no navegador e não são importados automaticamente. As contas de demonstração da `develop` original estão em `supabase/seed.sql`, para execução explícita pelo administrador.
+A migração está em `supabase/migrations/20261206005032_educon_nextjs.sql`. As nove tabelas da aplicação têm prefixo `educon_`. As seis tabelas experimentais antigas (`alunos`, `frequencias`, `notas`, `perfis`, `professores` e `turmas`) foram removidas pela migração `20261206143256_remove_unused_legacy_tables.sql`, após confirmar que estavam vazias e sem uso. A migração interrompe a limpeza se encontrar dados ou dependências externas, sem `CASCADE`. Os dados da antiga aplicação ficam no navegador e não são importados automaticamente. As contas de demonstração da `develop` original estão em `supabase/seed.sql`, para execução explícita pelo administrador.
 
 Para um projeto novo, aplique a migração pelo fluxo oficial de migrations do Supabase. Para desenvolvimento local, o CLI usa `supabase/config.jsonc`, PostgreSQL 17 e cadastro público desabilitado.
 
-**Projeto Educon já conectado:** o esquema foi aplicado pelo SQL Editor e a função `educon-accounts` foi publicada. A migração posterior `20261206141437_allow_legacy_teacher_cpf.sql` está registrada no histórico do CLI. A migração inicial ainda não foi conciliada; não reaplique a migração inicial sobre esse banco. Antes de automatizar novos deploys, confira o esquema e faça a conciliação pelo procedimento oficial de baseline/repair do CLI. Não edite as tabelas internas de histórico manualmente.
+**Projeto Educon já conectado:** o esquema foi aplicado pelo SQL Editor e a função `educon-accounts` foi publicada. As migrações posteriores `20261206141437_allow_legacy_teacher_cpf.sql` e `20261206143256_remove_unused_legacy_tables.sql` estão registradas no histórico do CLI. A migração inicial ainda não foi conciliada; não reaplique a migração inicial sobre esse banco. Antes de automatizar novos deploys, confira o esquema e faça a conciliação pelo procedimento oficial de baseline/repair do CLI. Não edite as tabelas internas de histórico manualmente.
 
 A configuração remota de Auth é independente do arquivo local. O portal não oferece cadastro público e contas Auth sem perfil escolar não acessam os dados. Para produção, também desative novos cadastros públicos nas configurações de Auth.
 

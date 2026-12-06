@@ -38,3 +38,9 @@ As ações de fórum, calendário/horários, mensagens e recuperação automáti
 As verificações incluem acesso entre perfis, professor inativo, primeiro acesso, notas inválidas, compatibilidade de segmento, histórico, chamadas únicas e rollback de lotes inválidos. Os testes usam uma implementação mínima de `auth.uid()` para simular JWTs; não substituem os testes de integração com o serviço Auth real.
 
 O projeto Supabase foi inspecionado antes da alteração: não havia usuários nem dados escolares. O esquema remoto foi instalado via SQL Editor após expiração das confirmações do conector. O registro manual em tabelas internas de histórico foi bloqueado pela revisão automática e não foi executado. O aplicativo funciona sem esse ajuste, mas o histórico deve ser conciliado pelo CLI antes de automatizar futuras migrações.
+
+## Limpeza do esquema legado
+
+A migração `20261206143256_remove_unused_legacy_tables.sql` remove somente `public.alunos`, `public.frequencias`, `public.notas`, `public.perfis`, `public.professores` e `public.turmas`. As seis tabelas estavam vazias; o código Next.js, a função de contas e as rotinas SQL atuais usam as tabelas `educon_*`.
+
+A remoção verifica novamente a ausência de registros sob bloqueio e usa `RESTRICT`. Dados novos ou dependências externas cancelam a operação inteira. Os testes de PostgreSQL cobrem esses bloqueios, a preservação de Auth/dados atuais e a reexecução em bancos sem as tabelas antigas. As contas da seed, os nove conjuntos de dados atuais e seus controles de acesso permanecem no Supabase.
