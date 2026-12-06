@@ -4,7 +4,11 @@ import Link from "next/link";
 import { createAccountAction, manageAccountAction } from "@/app/actions";
 import { SEGMENTS, CLASS_NAMES, matches, today } from "@/lib/domain.mjs";
 import { Empty, Modal, Notice, useTask, Field, Table } from "./ui";
-const labels = { inicio: "Visão geral", alunos: "Alunos" };
+const labels = {
+  inicio: "Visão geral",
+  alunos: "Alunos",
+  professores: "Professores",
+};
 export default function Coordinator({ data, initialTab }) {
   const tab = labels[initialTab] ? initialTab : "inicio";
   const [search, setSearch] = useState(""),
@@ -95,6 +99,12 @@ export default function Coordinator({ data, initialTab }) {
               <button onClick={() => open({ type: "account", kind: "aluno" })}>
                 + Cadastrar aluno
               </button>
+              <button
+                className="secondary"
+                onClick={() => open({ type: "account", kind: "professor" })}
+              >
+                + Cadastrar professor
+              </button>
             </div>
           </section>
         </>
@@ -157,6 +167,57 @@ export default function Coordinator({ data, initialTab }) {
                         }
                       >
                         Excluir
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+            </Table>
+          )}
+          {tab === "professores" && (
+            <Table
+              headers={["Professor", "Contato", "CPF", "Situação", "Ações"]}
+            >
+              {teachers
+                .filter((t) => matches(search, t.nome, t.email, t.cpf))
+                .map((t) => (
+                  <tr key={t.id}>
+                    <td>
+                      <strong>{t.nome}</strong>
+                    </td>
+                    <td>
+                      {t.email}
+                      <small>{t.telefone}</small>
+                    </td>
+                    <td>
+                      {t.cpf.replace(
+                        /(\d{3})(\d{3})(\d{3})(\d{2})/,
+                        "$1.$2.$3-$4",
+                      )}
+                    </td>
+                    <td>
+                      <span className={`badge ${t.ativo ? "green" : ""}`}>
+                        {t.ativo ? "Ativo" : "Inativo"}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        className="ghost"
+                        disabled={pending}
+                        onClick={() =>
+                          run(
+                            () =>
+                              manageAccountAction(
+                                "teacher-status",
+                                t.id,
+                                !t.ativo,
+                              ),
+                            t.ativo
+                              ? "Professor desativado."
+                              : "Professor ativado.",
+                          )
+                        }
+                      >
+                        {t.ativo ? "Desativar" : "Ativar"}
                       </button>
                     </td>
                   </tr>
