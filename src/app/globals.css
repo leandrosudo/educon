@@ -1,10 +1,12 @@
 :root {
   --ink: #182447;
   --muted: #69758d;
-  --navy: #14234f;
-  --blue: #315ed5;
+  --navy: #0b142a;
+  --blue: #2563eb;
+  --blue-soft: #f1f6ff;
+  --line-blue: #d9e6fb;
   --line: #e6eaf2;
-  --bg: #f5f7fb;
+  --bg: #f4f7fc;
   --white: #fff;
   --green: #22745a;
   --radius: 16px;
@@ -223,7 +225,21 @@ legend {
   gap: 20px;
 }
 .public-header {
-  background: var(--bg);
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 20px max(6vw, 30px);
+  background: linear-gradient(110deg, #0b142a 0%, #10234a 55%, #1e40af 100%);
+  color: white;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+}
+.public-header .brand small {
+  color: #b6c5e3;
+}
+.public-header .button {
+  background: white;
+  color: var(--navy);
+  box-shadow: 0 6px 16px rgb(3 12 30 / 20%);
 }
 .hero {
   min-height: 560px;
@@ -275,10 +291,12 @@ legend {
   margin-top: 40px;
 }
 .feature-grid article {
-  background: white;
+  background: linear-gradient(145deg, var(--blue-soft), white 75%);
   padding: 30px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-blue);
+  border-top: 3px solid #8eb3ff;
   border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(37 99 235 / 8%);
 }
 .feature-grid article > span {
   color: var(--blue);
@@ -364,19 +382,21 @@ legend {
 .password-card > a {
   display: block;
   margin-top: 20px;
-}
-.password-card > form:last-child {
-  margin-top: 16px;
+  text-align: center;
 }
 .app-header {
   height: 86px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid #1e2b45;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 36px;
-  background: white;
+  background: var(--navy);
+  color: white;
   gap: 20px;
+}
+.app-header .brand small {
+  color: #b6c5e3;
 }
 .header-user {
   display: flex;
@@ -385,18 +405,30 @@ legend {
 }
 .header-user small {
   display: block;
-  color: var(--muted);
+  color: #b6c5e3;
+}
+.header-user button.ghost {
+  color: #b6c5e3;
+}
+.header-user button.ghost:hover {
+  color: white;
+  background: rgb(255 255 255 / 8%);
+}
+.logout-button .bi {
+  font-size: 16px;
+  line-height: 1;
 }
 .avatar {
   display: grid;
   place-items: center;
   width: 38px;
   height: 38px;
-  border-radius: 50%;
-  background: #eaf0ff;
-  color: var(--blue);
+  border-radius: 12px;
+  background: var(--blue);
+  color: white;
   font-weight: 700;
   font-size: 12px;
+  box-shadow: 0 8px 18px rgb(37 99 235 / 25%);
 }
 .app-body {
   display: grid;
@@ -404,8 +436,8 @@ legend {
   min-height: calc(100dvh - 86px);
 }
 .sidebar {
-  background: #fff;
-  border-right: 1px solid var(--line);
+  background: var(--navy);
+  border-right: 1px solid #1e2b45;
   padding: 32px 20px;
   display: flex;
   flex-direction: column;
@@ -414,7 +446,7 @@ legend {
   font-size: 9px;
   letter-spacing: 1.4px;
   padding: 0 14px;
-  color: var(--muted);
+  color: #93a4c4;
 }
 .sidebar nav {
   display: flex;
@@ -424,21 +456,29 @@ legend {
 .sidebar nav a {
   padding: 12px 14px;
   border-radius: 8px;
-  color: #57637e;
+  color: #aab8d0;
   font-size: 13px;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
 }
 .sidebar nav a:hover {
-  background: #f1f4fb;
+  background: var(--blue);
   text-decoration: none;
-  color: var(--blue);
+  color: white;
+  box-shadow: 0 8px 18px rgb(37 99 235 / 22%);
 }
 .sidebar-foot {
   margin-top: auto;
   padding: 60px 14px 0;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  color: var(--muted);
+  align-items: center;
+  gap: 12px;
+  color: #93a4c4;
+}
+.sidebar-foot small {
+  font-size: 10px;
+  white-space: nowrap;
 }
 .workspace {
   padding: 36px;
@@ -525,10 +565,11 @@ legend {
   color: var(--muted);
 }
 .card {
-  background: white;
+  background: linear-gradient(180deg, white, #fbfdff);
   padding: 26px;
   border-radius: var(--radius);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-blue);
+  box-shadow: 0 8px 24px rgb(37 99 235 / 5%);
   margin-bottom: 24px;
   min-width: 0;
 }
@@ -894,7 +935,7 @@ dialog::backdrop {
   }
   .sidebar {
     padding: 10px 16px;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid #1e2b45;
     border-right: 0;
   }
   .sidebar .eyebrow,

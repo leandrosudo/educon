@@ -39,7 +39,9 @@ export default function Shell({
             <small>{roleNames[profile.perfil]}</small>
           </div>
           <form action={logoutAction}>
-            <button className="ghost">Sair ↗</button>
+            <button className="ghost logout-button">
+              Sair <i className="bi bi-box-arrow-right" aria-hidden="true" />
+            </button>
           </form>
         </div>
       </header>
@@ -65,7 +67,7 @@ export default function Shell({
             <Link href="/alterar-senha">⚿ &nbsp; Alterar senha</Link>
           </nav>
           <div className="sidebar-foot">
-            <Image src="/educon.svg" alt="Educon" width={100} height={40} />
+            <Image src="/educon.svg" alt="Educon" width={40} height={40} />
             <small>Educação que conecta.</small>
           </div>
         </aside>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import "./globals.css";
+import "bootstrap-icons/font/bootstrap-icons.css";
 export const metadata: Metadata = {
   title: { default: "Educon · Colégio Primeiro Sol", template: "%s · Educon" },
   description:
