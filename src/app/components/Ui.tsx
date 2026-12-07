@@ -109,7 +109,7 @@ export function RefreshButton() {
 export function PrintButton() {
   return (
     <button className="secondary" onClick={() => window.print()}>
-      Imprimir boletim
+      Imprimir página
     </button>
   );
 }

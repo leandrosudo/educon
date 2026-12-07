@@ -8,7 +8,7 @@ import {
 import Student from "@/app/components/Student";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Meu boletim" };
+export const metadata = { title: "Meu painel" };
 export default async function StudentPage({
   searchParams,
 }: {
@@ -88,6 +88,7 @@ export default async function StudentPage({
       attendance={attendance}
       schedules={scheduleResult.rows}
       schedulesAvailable={scheduleResult.available}
+      initialTab={query.aba}
     />
   );
 }
