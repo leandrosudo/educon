@@ -1,6 +1,6 @@
-import type { ClassStudent, DiaryRecord } from "@/data/models";
+import type { ClassStudent, DiaryRecord, ScheduleModel } from "@/data/models";
 import { singleParam, type SearchParams } from "@/data/models";
-import { requireProfile, allRows } from "@/services/auth";
+import { requireProfile, allRows, allRowsOptional } from "@/services/auth";
 import { today, TERMS } from "@/services/domain.ts";
 import Teacher from "@/app/components/Teacher";
 
@@ -34,10 +34,30 @@ export default async function TeacherPage({
   const term = TERMS.includes(Number(query.bimestre))
     ? Number(query.bimestre)
     : 1;
-  const tab = query.tab === "notas" ? "notas" : "diario";
+  const tab =
+    query.tab === "notas"
+      ? "notas"
+      : query.tab === "horarios"
+        ? "horarios"
+        : "diario";
   let students: ClassStudent[] = [];
   let records: DiaryRecord[] = [];
+  let schedules: ScheduleModel[] = [];
+  let schedulesAvailable = true;
   if (selected) {
+    if (tab === "horarios") {
+      const scheduleResult = await allRowsOptional(() =>
+        client
+          .from("educon_schedules")
+          .select("*")
+          .eq("turma_id", selected.id)
+          .order("dia_semana")
+          .order("inicio")
+          .order("id"),
+      );
+      schedules = scheduleResult.rows;
+      schedulesAvailable = scheduleResult.available;
+    }
     students = await allRows(() =>
       client
         .from("educon_students")
@@ -55,7 +75,7 @@ export default async function TeacherPage({
           .eq("data", day)
           .order("id"),
       );
-    } else if (selected.segmento === "PREZINHO") {
+    } else if (tab === "notas" && selected.segmento === "PREZINHO") {
       records = await allRows(() =>
         client
           .from("educon_concepts")
@@ -64,7 +84,7 @@ export default async function TeacherPage({
           .eq("bimestre", term)
           .order("id"),
       );
-    } else {
+    } else if (tab === "notas") {
       records = await allRows(() =>
         client
           .from("educon_grades")
@@ -85,6 +105,8 @@ export default async function TeacherPage({
       tab={tab}
       students={students}
       records={records}
+      schedules={schedules}
+      schedulesAvailable={schedulesAvailable}
     />
   );
 }

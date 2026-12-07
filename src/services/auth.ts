@@ -59,3 +59,17 @@ export async function allRows<T>(query: () => RangeQuery<T>): Promise<T[]> {
     if (data.length < 500) return rows;
   }
 }
+export async function allRowsOptional<T>(
+  query: () => RangeQuery<T>,
+): Promise<{ rows: T[]; available: boolean }> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += 500) {
+    const { data, error } = await query().range(from, from + 499);
+    if (error?.code === "PGRST205" || error?.code === "42P01")
+      return { rows: [], available: false };
+    databaseError(error);
+    if (!data) throw new Error("Não foi possível carregar os dados.");
+    rows.push(...data);
+    if (data.length < 500) return { rows, available: true };
+  }
+}

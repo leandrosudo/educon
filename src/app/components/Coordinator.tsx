@@ -6,6 +6,7 @@ import type {
   StudentModel,
   ClassModel,
   TeacherModel,
+  ScheduleModel,
 } from "@/data/models";
 import { AccountForm } from "./AccountForm";
 import { ClassForm } from "./ClassForm";
@@ -17,6 +18,8 @@ import {
   enrollAction,
   deleteClassAction,
   manageAccountAction,
+  saveScheduleAction,
+  deleteScheduleAction,
 } from "@/app/actions/coordinator";
 import { SEGMENTS, matches } from "@/services/domain.ts";
 import { Empty, Modal, Notice, useTask, Table } from "./Ui";
@@ -26,18 +29,22 @@ const labels = {
   turmas: "Turmas",
   professores: "Professores",
   enturmar: "Enturmação",
+  horarios: "Horários",
 };
 type CoordinatorTab = keyof typeof labels;
 type CoordinatorData = {
   students: StudentModel[];
   teachers: TeacherModel[];
   classes: ClassModel[];
+  schedules: ScheduleModel[];
+  schedulesAvailable: boolean;
 };
 type CoordinatorModal =
   | { type: "account"; kind: AccountKind }
   | { type: "class"; record?: ClassModel }
   | { type: "delete"; kind: "aluno"; record: StudentModel }
-  | { type: "delete"; kind: "turma"; record: ClassModel };
+  | { type: "delete"; kind: "turma"; record: ClassModel }
+  | { type: "schedule"; record?: ScheduleModel };
 function isTab(value: string | undefined): value is CoordinatorTab {
   return value !== undefined && Object.hasOwn(labels, value);
 }
@@ -53,7 +60,7 @@ export default function Coordinator({
     [modal, setModal] = useState<CoordinatorModal | null>(null),
     [credentials, setCredentials] = useState<Credentials | null>(null),
     [target, setTarget] = useState("");
-  const { students, teachers, classes } = data;
+  const { students, teachers, classes, schedules } = data;
   const { run, pending, notice, setNotice } = useTask();
   const className = (id: string | null) => {
     const c = classes.find((c) => c.id === id);
@@ -94,6 +101,22 @@ export default function Coordinator({
     );
     if (result) setModal(null);
   }
+  async function submitSchedule(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (modal?.type !== "schedule") return;
+    const result = await run(
+      () =>
+        saveScheduleAction({
+          ...Object.fromEntries(new FormData(event.currentTarget)),
+          id: modal.record?.id,
+          dia_semana: Number(
+            new FormData(event.currentTarget).get("dia_semana"),
+          ),
+        }),
+      "Horário salvo com sucesso.",
+    );
+    if (result) setModal(null);
+  }
   async function confirmDelete() {
     if (modal?.type !== "delete") return;
     const result = await run(
@@ -126,6 +149,13 @@ export default function Coordinator({
         ))}
       </nav>
       {!modal && <Notice value={notice} />}
+      {!modal && !data.schedulesAvailable && (
+        <p className="notice error" role="alert">
+          O gerenciamento de horários ainda não está ativado no banco. Aplique a
+          migração <code>20261207140000_school_schedules.sql</code> pelo SQL
+          Editor do Supabase para habilitar esse recurso.
+        </p>
+      )}
       {tab === "inicio" && (
         <>
           <div className="stats">
@@ -177,18 +207,26 @@ export default function Coordinator({
             <h2>{labels[tab]}</h2>
             {tab !== "enturmar" && (
               <button
+                disabled={tab === "horarios" && !data.schedulesAvailable}
                 onClick={() =>
                   open(
-                    tab === "turmas"
-                      ? { type: "class" }
-                      : {
-                          type: "account",
-                          kind: tab === "alunos" ? "aluno" : "professor",
-                        },
+                    tab === "horarios"
+                      ? { type: "schedule" }
+                      : tab === "turmas"
+                        ? { type: "class" }
+                        : {
+                            type: "account",
+                            kind: tab === "alunos" ? "aluno" : "professor",
+                          },
                   )
                 }
               >
-                + {tab === "turmas" ? "Criar turma" : "Novo cadastro"}
+                +{" "}
+                {tab === "turmas"
+                  ? "Criar turma"
+                  : tab === "horarios"
+                    ? "Novo horário"
+                    : "Novo cadastro"}
               </button>
             )}
           </div>
@@ -202,6 +240,92 @@ export default function Coordinator({
                 onChange={(e) => setSearch(e.target.value)}
               />
             </label>
+            {tab === "horarios" && (
+              <>
+                {schedules.length ? (
+                  <Table
+                    headers={[
+                      "Turma",
+                      "Dia",
+                      "Horário",
+                      "Disciplina",
+                      "Sala",
+                      "Ações",
+                    ]}
+                  >
+                    {schedules
+                      .filter((item) =>
+                        matches(
+                          search,
+                          classes.find((c) => c.id === item.turma_id)?.nome,
+                          item.disciplina,
+                          item.sala,
+                        ),
+                      )
+                      .map((item) => (
+                        <tr key={item.id}>
+                          <td>
+                            <strong>
+                              {classes.find((c) => c.id === item.turma_id)
+                                ?.nome || "Turma"}
+                            </strong>
+                            <small>
+                              {classes.find((c) => c.id === item.turma_id)?.ano}
+                            </small>
+                          </td>
+                          <td>
+                            {
+                              [
+                                "",
+                                "Segunda",
+                                "Terça",
+                                "Quarta",
+                                "Quinta",
+                                "Sexta",
+                                "Sábado",
+                              ][item.dia_semana]
+                            }
+                          </td>
+                          <td>
+                            {item.inicio.slice(0, 5)}–{item.fim.slice(0, 5)}
+                          </td>
+                          <td>{item.disciplina}</td>
+                          <td>{item.sala || "—"}</td>
+                          <td>
+                            <div className="row-actions">
+                              <button
+                                className="ghost"
+                                disabled={pending}
+                                onClick={() =>
+                                  open({ type: "schedule", record: item })
+                                }
+                              >
+                                Editar
+                              </button>
+                              <button
+                                className="danger ghost"
+                                disabled={pending}
+                                onClick={() =>
+                                  run(
+                                    () => deleteScheduleAction(item.id),
+                                    "Horário excluído.",
+                                  )
+                                }
+                              >
+                                Excluir
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                  </Table>
+                ) : (
+                  <Empty>
+                    Nenhum horário cadastrado. Comece pelo botão acima.
+                  </Empty>
+                )}
+              </>
+            )}
             {tab === "enturmar" && (
               <label>
                 Turma de destino
@@ -427,7 +551,9 @@ export default function Coordinator({
               ? students
               : tab === "turmas"
                 ? classes
-                : teachers
+                : tab === "horarios"
+                  ? schedules
+                  : teachers
           ).length && (
             <Empty>Nenhum cadastro encontrado. Comece pelo botão acima.</Empty>
           )}
@@ -442,7 +568,11 @@ export default function Coordinator({
                 ? modal.record
                   ? "Editar turma"
                   : "Criar turma"
-                : `Excluir ${modal.kind}`
+                : modal.type === "schedule"
+                  ? modal.record
+                    ? "Editar horário"
+                    : "Novo horário"
+                  : `Excluir ${modal.kind}`
           }
           close={close}
           busy={pending}
@@ -465,6 +595,100 @@ export default function Coordinator({
               submit={submitClass}
               close={close}
             />
+          )}
+          {modal.type === "schedule" && (
+            <form onSubmit={submitSchedule}>
+              <fieldset disabled={pending} className="plain-fieldset">
+                <div className="form-grid">
+                  <label>
+                    Turma
+                    <select
+                      name="turma_id"
+                      required
+                      defaultValue={
+                        modal.record?.turma_id || classes[0]?.id || ""
+                      }
+                    >
+                      <option value="" disabled>
+                        Selecione uma turma
+                      </option>
+                      {classes.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.nome} · {item.ano} · {item.turno}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Dia da semana
+                    <select
+                      name="dia_semana"
+                      required
+                      defaultValue={String(modal.record?.dia_semana || 1)}
+                    >
+                      <option value="1">Segunda-feira</option>
+                      <option value="2">Terça-feira</option>
+                      <option value="3">Quarta-feira</option>
+                      <option value="4">Quinta-feira</option>
+                      <option value="5">Sexta-feira</option>
+                      <option value="6">Sábado</option>
+                    </select>
+                  </label>
+                  <label>
+                    Horário inicial
+                    <input
+                      name="inicio"
+                      type="time"
+                      step="900"
+                      required
+                      defaultValue={modal.record?.inicio.slice(0, 5) || "07:00"}
+                    />
+                  </label>
+                  <label>
+                    Horário final
+                    <input
+                      name="fim"
+                      type="time"
+                      step="900"
+                      required
+                      defaultValue={modal.record?.fim.slice(0, 5) || "07:50"}
+                    />
+                  </label>
+                  <label className="span-2">
+                    Disciplina
+                    <input
+                      name="disciplina"
+                      maxLength={80}
+                      required
+                      defaultValue={modal.record?.disciplina || ""}
+                      placeholder="Ex.: Matemática"
+                    />
+                  </label>
+                  <label className="span-2">
+                    Sala
+                    <input
+                      name="sala"
+                      maxLength={40}
+                      defaultValue={modal.record?.sala || ""}
+                      placeholder="Ex.: Sala 12"
+                    />
+                  </label>
+                </div>
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={close}
+                    disabled={pending}
+                  >
+                    Cancelar
+                  </button>
+                  <button type="submit" disabled={pending || !classes.length}>
+                    {pending ? "Salvando…" : "Salvar horário"}
+                  </button>
+                </div>
+              </fieldset>
+            </form>
           )}
           {modal.type === "delete" && (
             <>

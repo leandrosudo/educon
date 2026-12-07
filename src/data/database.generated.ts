@@ -303,6 +303,48 @@ export type Database = {
         };
         Relationships: [];
       };
+      educon_schedules: {
+        Row: {
+          created_at: string;
+          dia_semana: number;
+          disciplina: string;
+          fim: string;
+          id: string;
+          inicio: string;
+          sala: string;
+          turma_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          dia_semana: number;
+          disciplina: string;
+          fim: string;
+          id?: string;
+          inicio: string;
+          sala?: string;
+          turma_id: string;
+        };
+        Update: {
+          created_at?: string;
+          dia_semana?: number;
+          disciplina?: string;
+          fim?: string;
+          id?: string;
+          inicio?: string;
+          sala?: string;
+          turma_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "educon_schedules_turma_id_fkey";
+            columns: ["turma_id"];
+            isOneToOne: false;
+            referencedRelation: "educon_classes";
+            referencedColumns: ["id"];
+          },
+        ];
+        ComputedFields: never;
+      };
       educon_students: {
         Row: {
           created_at: string;
@@ -428,6 +470,14 @@ export type Database = {
           p_turma: string;
         };
         Returns: number;
+      };
+      educon_save_schedule: {
+        Args: { p_data: Json };
+        Returns: string;
+      };
+      educon_delete_schedule: {
+        Args: { p_id: string };
+        Returns: undefined;
       };
     };
     Enums: {

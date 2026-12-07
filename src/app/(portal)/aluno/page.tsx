@@ -1,5 +1,10 @@
 import { singleParam, type SearchParams } from "@/data/models";
-import { requireProfile, databaseError, allRows } from "@/services/auth";
+import {
+  requireProfile,
+  databaseError,
+  allRows,
+  allRowsOptional,
+} from "@/services/auth";
 import Student from "@/app/components/Student";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +38,7 @@ export default async function StudentPage({
     classes.find((c) => c.id === query.turma) ||
     classes.find((c) => c.id === student.turma_id) ||
     classes[0];
-  const [grades, concepts, attendance] = selected
+  const [grades, concepts, attendance, scheduleResult] = selected
     ? await Promise.all([
         allRows(() =>
           client
@@ -62,8 +67,17 @@ export default async function StudentPage({
             .order("data", { ascending: false })
             .order("id"),
         ),
+        allRowsOptional(() =>
+          client
+            .from("educon_schedules")
+            .select("*")
+            .eq("turma_id", selected.id)
+            .order("dia_semana")
+            .order("inicio")
+            .order("id"),
+        ),
       ])
-    : [[], [], []];
+    : [[], [], [], { rows: [], available: true }];
   return (
     <Student
       student={student}
@@ -72,6 +86,8 @@ export default async function StudentPage({
       grades={grades}
       concepts={concepts}
       attendance={attendance}
+      schedules={scheduleResult.rows}
+      schedulesAvailable={scheduleResult.available}
     />
   );
 }

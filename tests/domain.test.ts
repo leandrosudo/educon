@@ -20,6 +20,7 @@ import {
   forumImageInput,
   forumImageSignatureValid,
   FORUM_IMAGE_MAX_BYTES,
+  scheduleInput,
 } from "../src/services/domain.ts";
 const id = "11111111-1111-4111-8111-111111111111";
 test("entradas externas continuam validadas em runtime após a conversão TypeScript", () => {
@@ -119,6 +120,43 @@ test("lotes validam duplicação, conceitos, disciplinas, bimestre e limites", (
       rows: [{ aluno_id: id, status: "X" }],
     }),
   );
+});
+test("horários escolares validam turma, dia, duração e textos", () => {
+  assert.deepEqual(
+    scheduleInput({
+      id: null,
+      turma_id: id,
+      dia_semana: "2",
+      inicio: "07:00",
+      fim: "07:50",
+      disciplina: "  Matemática  ",
+      sala: " Sala 12 ",
+    }),
+    {
+      id: null,
+      turma_id: id,
+      dia_semana: 2,
+      inicio: "07:00",
+      fim: "07:50",
+      disciplina: "Matemática",
+      sala: "Sala 12",
+    },
+  );
+  for (const patch of [
+    { dia_semana: 0 },
+    { inicio: "25:00" },
+    { fim: "06:50" },
+    { disciplina: "" },
+  ])
+    assert.throws(() => scheduleInput({
+      turma_id: id,
+      dia_semana: 1,
+      inicio: "07:00",
+      fim: "07:50",
+      disciplina: "Matemática",
+      sala: "",
+      ...patch,
+    }));
 });
 test("frequência: zero aulas é ausência de dados, não 0%", () => {
   assert.equal(frequency([]).percentual, null);

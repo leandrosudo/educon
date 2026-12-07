@@ -5,6 +5,7 @@ import type {
   GradeModel,
   ConceptModel,
   AttendanceModel,
+  ScheduleModel,
 } from "@/data/models";
 import { useRouter } from "next/navigation";
 import {
@@ -31,6 +32,8 @@ export default function Student({
   grades,
   concepts,
   attendance,
+  schedules,
+  schedulesAvailable,
 }: {
   student: StudentModel;
   classes: ClassModel[];
@@ -38,6 +41,8 @@ export default function Student({
   grades: GradeModel[];
   concepts: ConceptModel[];
   attendance: AttendanceModel[];
+  schedules: ScheduleModel[];
+  schedulesAvailable: boolean;
 }) {
   useRefreshOnFocus();
   const router = useRouter(),
@@ -217,6 +222,55 @@ export default function Student({
               <p className="notice">
                 Ainda não há avaliações lançadas para esta turma.
               </p>
+            )}
+          </section>
+          <section className="card">
+            <div className="section-heading">
+              <div>
+                <h2>Horário da turma</h2>
+                <p className="muted">
+                  {selected.nome} · Ano letivo {selected.ano}
+                </p>
+              </div>
+              <span className="badge">{selected.turno}</span>
+            </div>
+            {!schedulesAvailable ? (
+              <p className="notice error" role="alert">
+                A visualização de horários ainda não está ativada no banco. A
+                coordenação precisa aplicar a migração{" "}
+                <code>20261207140000_school_schedules.sql</code>.
+              </p>
+            ) : schedules.length ? (
+              <Table headers={["Dia", "Horário", "Disciplina", "Sala"]}>
+                {schedules.map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <strong>
+                        {
+                          [
+                            "",
+                            "Segunda-feira",
+                            "Terça-feira",
+                            "Quarta-feira",
+                            "Quinta-feira",
+                            "Sexta-feira",
+                            "Sábado",
+                          ][item.dia_semana]
+                        }
+                      </strong>
+                    </td>
+                    <td>
+                      {item.inicio.slice(0, 5)}–{item.fim.slice(0, 5)}
+                    </td>
+                    <td>{item.disciplina}</td>
+                    <td>{item.sala || "—"}</td>
+                  </tr>
+                ))}
+              </Table>
+            ) : (
+              <Empty>
+                A coordenação ainda não publicou o horário desta turma.
+              </Empty>
             )}
           </section>
           <section className="card">

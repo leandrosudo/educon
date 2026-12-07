@@ -188,6 +188,33 @@ export function frequency(rows: { status: string }[]) {
     percentual: total ? Math.round((presentes / total) * 100) : null,
   };
 }
+export function scheduleInput(input: unknown) {
+  const data = objectInput(input);
+  const weekday = Number(data.dia_semana);
+  if (!Number.isInteger(weekday) || weekday < 1 || weekday > 6)
+    throw new Error("Dia da semana inválido.");
+  const time = (value: unknown, label: string) => {
+    if (
+      typeof value !== "string" ||
+      !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+    )
+      throw new Error(`${label} inválido.`);
+    return value;
+  };
+  const inicio = time(data.inicio, "Horário inicial");
+  const fim = time(data.fim, "Horário final");
+  if (fim <= inicio)
+    throw new Error("O horário final deve ser posterior ao inicial.");
+  return {
+    id: data.id ? uuid(data.id) : null,
+    turma_id: uuid(data.turma_id),
+    dia_semana: weekday,
+    inicio,
+    fim,
+    disciplina: text(data.disciplina, "Disciplina", 1, 80),
+    sala: text(data.sala ?? "", "Sala", 0, 40),
+  };
+}
 export function diaryInput(input: unknown) {
   const data = objectInput(input);
   const turma = uuid(data.turma),
