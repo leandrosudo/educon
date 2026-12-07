@@ -1,6 +1,11 @@
 "use client";
 import type { SubmitEvent } from "react";
-import type { ClassModel, ClassStudent, DiaryRecord } from "@/data/models";
+import type {
+  ClassModel,
+  ClassStudent,
+  DiaryRecord,
+  ScheduleModel,
+} from "@/data/models";
 import { createDiaryDraft, diaryRows } from "@/services/diary";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -24,14 +29,18 @@ export default function Teacher({
   tab,
   students,
   records,
+  schedules,
+  schedulesAvailable,
 }: {
   classes: ClassModel[];
   selected?: ClassModel;
   day: string;
   term: number;
-  tab: "diario" | "notas";
+  tab: "diario" | "notas" | "horarios";
   students: ClassStudent[];
   records: DiaryRecord[];
+  schedules: ScheduleModel[];
+  schedulesAvailable: boolean;
 }) {
   const router = useRouter(),
     { run, pending, notice } = useTask();
@@ -39,9 +48,11 @@ export default function Teacher({
   const kind =
     tab === "diario"
       ? "frequencias"
-      : selected?.segmento === "PREZINHO"
-        ? "conceitos"
-        : "notas";
+      : tab === "horarios"
+        ? "frequencias"
+        : selected?.segmento === "PREZINHO"
+          ? "conceitos"
+          : "notas";
   const [draft, setDraft] = useState(() => createDiaryDraft(students, records));
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
@@ -162,6 +173,14 @@ export default function Teacher({
             >
               Notas e avaliações
             </button>
+            <button
+              role="tab"
+              aria-selected={tab === "horarios"}
+              disabled={pending}
+              onClick={() => choose("tab", "horarios")}
+            >
+              Horários
+            </button>
           </div>
           <Notice value={notice} />
           <section className="card">
@@ -194,7 +213,7 @@ export default function Teacher({
                     disabled={pending}
                   />
                 </label>
-              ) : (
+              ) : tab === "notas" ? (
                 <label>
                   Bimestre
                   <select
@@ -209,7 +228,7 @@ export default function Teacher({
                     ))}
                   </select>
                 </label>
-              )}
+              ) : null}
             </div>
             <div className="section-heading">
               <div>
@@ -224,7 +243,46 @@ export default function Teacher({
                 {dirty ? "Alterações não salvas" : "Dados carregados"}
               </span>
             </div>
-            {!students.length ? (
+            {tab === "horarios" ? (
+              !schedulesAvailable ? (
+                <p className="notice error" role="alert">
+                  A visualização de horários ainda não está ativada no banco. A
+                  coordenação precisa aplicar a migração{" "}
+                  <code>20261207140000_school_schedules.sql</code>.
+                </p>
+              ) : schedules.length ? (
+                <Table headers={["Dia", "Horário", "Disciplina", "Sala"]}>
+                  {schedules.map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <strong>
+                          {
+                            [
+                              "",
+                              "Segunda-feira",
+                              "Terça-feira",
+                              "Quarta-feira",
+                              "Quinta-feira",
+                              "Sexta-feira",
+                              "Sábado",
+                            ][item.dia_semana]
+                          }
+                        </strong>
+                      </td>
+                      <td>
+                        {item.inicio.slice(0, 5)}–{item.fim.slice(0, 5)}
+                      </td>
+                      <td>{item.disciplina}</td>
+                      <td>{item.sala || "—"}</td>
+                    </tr>
+                  ))}
+                </Table>
+              ) : (
+                <Empty>
+                  A coordenação ainda não publicou o horário desta turma.
+                </Empty>
+              )
+            ) : !students.length ? (
               <Empty>
                 Nenhum aluno enturmado. A coordenação precisa vincular os
                 alunos.

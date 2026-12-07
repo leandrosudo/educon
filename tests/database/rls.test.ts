@@ -418,6 +418,41 @@ test("imagens do fórum são privadas e só perfil autorizado as lê", async () 
     1,
   );
 });
+test("horários são gerenciados pela coordenação e vistos por professor e aluno", async () => {
+  await login("coord");
+  await q("select public.educon_save_schedule($1)", [
+    JSON.stringify({
+      turma_id: c1,
+      dia_semana: 1,
+      inicio: "07:00",
+      fim: "07:50",
+      disciplina: "Matemática",
+      sala: "Sala 12",
+    }),
+  ]);
+  await rejected("select public.educon_save_schedule($1)", [
+    JSON.stringify({
+      turma_id: c1,
+      dia_semana: 1,
+      inicio: "07:30",
+      fim: "08:20",
+      disciplina: "Português",
+      sala: "",
+    }),
+  ]);
+  await login("prof");
+  assert.equal((await q("select * from public.educon_schedules")).rows.length, 1);
+  await login("student");
+  assert.equal((await q("select * from public.educon_schedules")).rows.length, 1);
+  await login("otherStudent");
+  assert.equal((await q("select * from public.educon_schedules")).rows.length, 0);
+  await login("coord");
+  const scheduleId = (
+    await q("select id from public.educon_schedules")
+  ).rows[0].id as string;
+  await q("select public.educon_delete_schedule($1)", [scheduleId]);
+  assert.equal((await q("select * from public.educon_schedules")).rows.length, 0);
+});
 test("histórico impede exclusão e alteração de ano/segmento", async () => {
   await login("prof");
   await diary([note()]);

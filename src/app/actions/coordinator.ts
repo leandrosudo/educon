@@ -8,6 +8,7 @@ import {
   classInput,
   accountInput,
   uuid,
+  scheduleInput,
 } from "@/services/domain.ts";
 
 export async function createAccountAction(
@@ -53,6 +54,35 @@ export async function enrollAction(
     const { error } = await client.rpc("educon_enroll", {
       p_student: uuid(studentId),
       p_class: classId ? uuid(classId) : null,
+    });
+    databaseError(error);
+    revalidatePath("/coordenador");
+    revalidatePath("/professor");
+    revalidatePath("/aluno");
+    return { ok: true };
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+}
+export async function saveScheduleAction(input: unknown): Promise<ActionResult> {
+  const { client } = await requireProfile(["coordenacao"]);
+  try {
+    const data = scheduleInput(input);
+    const { error } = await client.rpc("educon_save_schedule", { p_data: data });
+    databaseError(error);
+    revalidatePath("/coordenador");
+    revalidatePath("/professor");
+    revalidatePath("/aluno");
+    return { ok: true };
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+}
+export async function deleteScheduleAction(id: string): Promise<ActionResult> {
+  const { client } = await requireProfile(["coordenacao"]);
+  try {
+    const { error } = await client.rpc("educon_delete_schedule", {
+      p_id: uuid(id),
     });
     databaseError(error);
     revalidatePath("/coordenador");
