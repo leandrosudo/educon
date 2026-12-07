@@ -25,6 +25,7 @@ import {
   RefreshButton,
   useRefreshOnFocus,
 } from "./Ui";
+import ScheduleGrid from "./ScheduleGrid";
 export default function Student({
   student,
   classes,
@@ -241,32 +242,7 @@ export default function Student({
                 <code>20261207140000_school_schedules.sql</code>.
               </p>
             ) : schedules.length ? (
-              <Table headers={["Dia", "Horário", "Disciplina", "Sala"]}>
-                {schedules.map((item) => (
-                  <tr key={item.id}>
-                    <td>
-                      <strong>
-                        {
-                          [
-                            "",
-                            "Segunda-feira",
-                            "Terça-feira",
-                            "Quarta-feira",
-                            "Quinta-feira",
-                            "Sexta-feira",
-                            "Sábado",
-                          ][item.dia_semana]
-                        }
-                      </strong>
-                    </td>
-                    <td>
-                      {item.inicio.slice(0, 5)}–{item.fim.slice(0, 5)}
-                    </td>
-                    <td>{item.disciplina}</td>
-                    <td>{item.sala || "—"}</td>
-                  </tr>
-                ))}
-              </Table>
+              <ScheduleGrid schedules={schedules} />
             ) : (
               <Empty>
                 A coordenação ainda não publicou o horário desta turma.

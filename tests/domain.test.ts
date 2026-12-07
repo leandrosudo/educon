@@ -147,16 +147,19 @@ test("horários escolares validam turma, dia, duração e textos", () => {
     { inicio: "25:00" },
     { fim: "06:50" },
     { disciplina: "" },
+    { disciplina: "Inglês" },
   ])
-    assert.throws(() => scheduleInput({
-      turma_id: id,
-      dia_semana: 1,
-      inicio: "07:00",
-      fim: "07:50",
-      disciplina: "Matemática",
-      sala: "",
-      ...patch,
-    }));
+    assert.throws(() =>
+      scheduleInput({
+        turma_id: id,
+        dia_semana: 1,
+        inicio: "07:00",
+        fim: "07:50",
+        disciplina: "Matemática",
+        sala: "",
+        ...patch,
+      }),
+    );
 });
 test("frequência: zero aulas é ausência de dados, não 0%", () => {
   assert.equal(frequency([]).percentual, null);

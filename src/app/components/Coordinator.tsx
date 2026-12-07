@@ -21,8 +21,9 @@ import {
   saveScheduleAction,
   deleteScheduleAction,
 } from "@/app/actions/coordinator";
-import { SEGMENTS, matches } from "@/services/domain.ts";
+import { SEGMENTS, SUBJECTS, matches } from "@/services/domain.ts";
 import { Empty, Modal, Notice, useTask, Table } from "./Ui";
+import ScheduleGrid from "./ScheduleGrid";
 const labels = {
   inicio: "Visão geral",
   alunos: "Alunos",
@@ -243,87 +244,91 @@ export default function Coordinator({
             {tab === "horarios" && (
               <>
                 {schedules.length ? (
-                  <Table
-                    headers={[
-                      "Turma",
-                      "Dia",
-                      "Horário",
-                      "Disciplina",
-                      "Sala",
-                      "Ações",
-                    ]}
-                  >
-                    {schedules
-                      .filter((item) =>
+                  classes
+                    .map((classItem) => ({
+                      classItem,
+                      entries: schedules.filter(
+                        (item) => item.turma_id === classItem.id,
+                      ),
+                    }))
+                    .filter(
+                      ({ classItem, entries }) =>
+                        entries.length > 0 &&
                         matches(
                           search,
-                          classes.find((c) => c.id === item.turma_id)?.nome,
-                          item.disciplina,
-                          item.sala,
+                          classItem.nome,
+                          classItem.ano,
+                          ...entries.flatMap((item) => [
+                            item.disciplina,
+                            item.sala,
+                          ]),
                         ),
-                      )
-                      .map((item) => (
-                        <tr key={item.id}>
-                          <td>
-                            <strong>
-                              {classes.find((c) => c.id === item.turma_id)
-                                ?.nome || "Turma"}
-                            </strong>
-                            <small>
-                              {classes.find((c) => c.id === item.turma_id)?.ano}
-                            </small>
-                          </td>
-                          <td>
-                            {
-                              [
-                                "",
-                                "Segunda",
-                                "Terça",
-                                "Quarta",
-                                "Quinta",
-                                "Sexta",
-                                "Sábado",
-                              ][item.dia_semana]
-                            }
-                          </td>
-                          <td>
-                            {item.inicio.slice(0, 5)}–{item.fim.slice(0, 5)}
-                          </td>
-                          <td>{item.disciplina}</td>
-                          <td>{item.sala || "—"}</td>
-                          <td>
-                            <div className="row-actions">
-                              <button
-                                className="ghost"
-                                disabled={pending}
-                                onClick={() =>
-                                  open({ type: "schedule", record: item })
-                                }
-                              >
-                                Editar
-                              </button>
-                              <button
-                                className="danger ghost"
-                                disabled={pending}
-                                onClick={() =>
-                                  run(
-                                    () => deleteScheduleAction(item.id),
-                                    "Horário excluído.",
-                                  )
-                                }
-                              >
-                                Excluir
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                  </Table>
+                    )
+                    .map(({ classItem, entries }) => (
+                      <section className="schedule-group" key={classItem.id}>
+                        <div className="section-heading">
+                          <div>
+                            <h3>{classItem.nome}</h3>
+                            <p className="muted small">
+                              Ano letivo {classItem.ano} · {classItem.turno}
+                            </p>
+                          </div>
+                        </div>
+                        <ScheduleGrid
+                          schedules={entries}
+                          renderEntry={(item) => (
+                            <>
+                              <strong>{item.disciplina}</strong>
+                              {item.sala && <small>{item.sala}</small>}
+                              <div className="row-actions">
+                                <button
+                                  className="ghost"
+                                  disabled={pending}
+                                  onClick={() =>
+                                    open({ type: "schedule", record: item })
+                                  }
+                                >
+                                  Editar
+                                </button>
+                                <button
+                                  className="danger ghost"
+                                  disabled={pending}
+                                  onClick={() =>
+                                    run(
+                                      () => deleteScheduleAction(item.id),
+                                      "Horário excluído.",
+                                    )
+                                  }
+                                >
+                                  Excluir
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        />
+                      </section>
+                    ))
                 ) : (
                   <Empty>
                     Nenhum horário cadastrado. Comece pelo botão acima.
                   </Empty>
                 )}
+                {schedules.length > 0 &&
+                  !classes.some((classItem) =>
+                    schedules.some(
+                      (item) =>
+                        item.turma_id === classItem.id &&
+                        matches(
+                          search,
+                          classItem.nome,
+                          classItem.ano,
+                          item.disciplina,
+                          item.sala,
+                        ),
+                    ),
+                  ) && (
+                    <Empty>Nenhum horário encontrado para essa busca.</Empty>
+                  )}
               </>
             )}
             {tab === "enturmar" && (
@@ -656,13 +661,20 @@ export default function Coordinator({
                   </label>
                   <label className="span-2">
                     Disciplina
-                    <input
+                    <select
                       name="disciplina"
-                      maxLength={80}
                       required
                       defaultValue={modal.record?.disciplina || ""}
-                      placeholder="Ex.: Matemática"
-                    />
+                    >
+                      <option value="" disabled>
+                        Selecione uma disciplina
+                      </option>
+                      {SUBJECTS.map((subject) => (
+                        <option key={subject} value={subject}>
+                          {subject}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                   <label className="span-2">
                     Sala

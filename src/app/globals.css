@@ -754,6 +754,41 @@ td:first-child {
   color: var(--blue);
   font-weight: 600;
 }
+.schedule-group {
+  margin-top: 28px;
+}
+.schedule-group h3 {
+  margin-bottom: 0;
+}
+.schedule-table {
+  min-width: 900px;
+  table-layout: fixed;
+}
+.schedule-table th,
+.schedule-table td {
+  padding: 12px;
+  vertical-align: top;
+}
+.schedule-table th:first-child,
+.schedule-table td:first-child {
+  min-width: 120px;
+  white-space: nowrap;
+}
+.schedule-table td {
+  min-width: 125px;
+}
+.schedule-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.schedule-entry strong {
+  color: var(--blue);
+}
+.schedule-entry .row-actions {
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
 .badge {
   display: inline-flex;
   align-items: center;
