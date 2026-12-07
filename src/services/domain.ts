@@ -205,13 +205,16 @@ export function scheduleInput(input: unknown) {
   const fim = time(data.fim, "Horário final");
   if (fim <= inicio)
     throw new Error("O horário final deve ser posterior ao inicial.");
+  const disciplina = text(data.disciplina, "Disciplina", 1, 80);
+  if (!SUBJECTS.includes(disciplina))
+    throw new Error("Selecione uma disciplina válida.");
   return {
     id: data.id ? uuid(data.id) : null,
     turma_id: uuid(data.turma_id),
     dia_semana: weekday,
     inicio,
     fim,
-    disciplina: text(data.disciplina, "Disciplina", 1, 80),
+    disciplina,
     sala: text(data.sala ?? "", "Sala", 0, 40),
   };
 }
