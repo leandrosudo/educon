@@ -60,12 +60,6 @@ type RecoveryRequest = {
   action: "recovery-request";
   identifier: string;
 };
-type RecoveryConfirmation = {
-  action: "recovery-confirm";
-  identifier: string;
-  code: string;
-  password: string;
-};
 export function accounts(
   body: LoginRequest,
   token?: string,
@@ -78,17 +72,9 @@ export function accounts(
   body: ManageRequest,
   token: string,
 ): Promise<{ ok: true }>;
-export function accounts(
-  body: RecoveryRequest,
-): Promise<{ ok: true; mode: "code" | "manual" }>;
-export function accounts(body: RecoveryConfirmation): Promise<{ ok: true }>;
+export function accounts(body: RecoveryRequest): Promise<{ ok: true }>;
 export async function accounts(
-  body:
-    | LoginRequest
-    | CreateRequest
-    | ManageRequest
-    | RecoveryRequest
-    | RecoveryConfirmation,
+  body: LoginRequest | CreateRequest | ManageRequest | RecoveryRequest,
   token?: string,
 ) {
   const response = await fetch(
@@ -162,10 +148,7 @@ export async function accounts(
   if (body.action === "recovery-request") {
     if (result.ok !== true)
       throw new Error("Não foi possível registrar a solicitação.");
-    return {
-      ok: true as const,
-      mode: result.mode === "code" ? ("code" as const) : ("manual" as const),
-    };
+    return { ok: true as const };
   }
   if (result.ok !== true)
     throw new Error("Não foi possível concluir a operação.");

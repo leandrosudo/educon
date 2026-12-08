@@ -83,19 +83,6 @@ export function password(value: unknown) {
     throw new Error("Use de 10 a 128 caracteres, com letras e números.");
   return value;
 }
-export function recoveryConfirmationInput(input: unknown) {
-  const data = objectInput(input);
-  const identifier = text(
-    data.identifier,
-    "Usuário ou e-mail",
-    1,
-    254,
-  ).toLowerCase();
-  const code = text(data.code, "Código", 6, 10);
-  if (!/^\d{6,10}$/.test(code))
-    throw new Error("Informe o código numérico recebido por e-mail.");
-  return { identifier, code, password: password(data.password) };
-}
 export function accountInput(kind: unknown, input: unknown) {
   const data = objectInput(input);
   if (kind !== "aluno" && kind !== "professor")

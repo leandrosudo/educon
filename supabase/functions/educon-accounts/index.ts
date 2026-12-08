@@ -2,19 +2,12 @@ import type { Database } from "../../../src/data/database.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { createStudentMailer } from "../_shared/student-email.ts";
 import {
-  requestStudentRecovery,
-  confirmStudentRecovery,
-  type RecoveryBackend,
-  type RecoveryStudent,
-} from "../_shared/student-recovery.ts";
-import {
   accountInput,
   objectInput,
   isRole,
   teacherUsername,
   password,
   uuid,
-  recoveryConfirmationInput,
 } from "../../../src/services/domain.ts";
 
 // verify_jwt=false apenas porque login não possui JWT. Todas as outras ações
@@ -64,120 +57,6 @@ function temporaryPassword() {
       .map((x) => alphabet[x % alphabet.length])
       .join("")
   );
-}
-function recoveryBackend(
-  admin: ReturnType<typeof createClient<Database>>,
-): RecoveryBackend {
-  return {
-    async findStudent(identifier): Promise<RecoveryStudent | null> {
-      let accountId: string | undefined;
-      if (identifier.includes("@")) {
-        const { data, error } = await admin
-          .from("educon_students")
-          .select("id")
-          .eq("email", identifier)
-          .limit(2);
-        failure(error);
-        // Contato compartilhado: a matrícula identifica qual aluno deseja recuperar.
-        if (data?.length !== 1) return null;
-        accountId = data[0].id;
-      }
-      const query = admin
-        .from("educon_accounts")
-        .select("id,usuario,auth_email");
-      const { data: account, error: accountError } = await (
-        accountId ? query.eq("id", accountId) : query.eq("usuario", identifier)
-      ).maybeSingle();
-      failure(accountError);
-      if (!account) return null;
-      const { data: profile, error: profileError } = await admin
-        .from("educon_profiles")
-        .select("perfil,ativo")
-        .eq("id", account.id)
-        .maybeSingle();
-      failure(profileError);
-      if (profile?.perfil !== "aluno" || !profile.ativo) return null;
-      const { data: student, error } = await admin
-        .from("educon_students")
-        .select("nome,email")
-        .eq("id", account.id)
-        .maybeSingle();
-      failure(error);
-      if (!student?.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(student.email))
-        return null;
-      return {
-        id: account.id,
-        name: student.nome,
-        email: student.email,
-        username: account.usuario,
-        authEmail: account.auth_email,
-      };
-    },
-    async issueCode(student) {
-      const { data, error } = await admin.auth.admin.generateLink({
-        type: "recovery",
-        email: student.authEmail,
-      });
-      if (error || data.user?.id !== student.id) return null;
-      return data.properties?.email_otp || null;
-    },
-    async consumeCode(student, code) {
-      const auth = createClient<Database>(url, anonKey, options);
-      const { data, error } = await auth.auth.verifyOtp({
-        email: student.authEmail,
-        token: code,
-        type: "recovery",
-      });
-      if (error || !data.session || !data.user) return null;
-      return { userId: data.user.id, accessToken: data.session.access_token };
-    },
-    async changePassword(accessToken, password) {
-      const result = await fetch(`${url}/auth/v1/user`, {
-        method: "PUT",
-        headers: {
-          apikey: anonKey,
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ password }),
-      });
-      if (!result.ok)
-        throw new Error(
-          "Não foi possível definir a nova senha. Solicite outro código e tente novamente.",
-        );
-    },
-    async finishRecovery(student, identifier) {
-      failure(
-        (
-          await admin
-            .from("educon_profiles")
-            .update({ primeiro_acesso: false })
-            .eq("id", student.id)
-        ).error,
-      );
-      failure(
-        (
-          await admin
-            .from("educon_password_recovery_requests")
-            .update({
-              status: "atendida",
-              handled_at: new Date().toISOString(),
-              handled_by: null,
-            })
-            .eq("identifier", identifier)
-            .eq("status", "pendente")
-        ).error,
-      );
-      await admin
-        .from("educon_login_limits")
-        .delete()
-        .eq("key", await hash(student.username));
-    },
-    async signOut(accessToken) {
-      const { error } = await admin.auth.admin.signOut(accessToken, "global");
-      if (error) throw error;
-    },
-  };
 }
 Deno.serve(async (request) => {
   if (request.method !== "POST")
@@ -251,8 +130,11 @@ Deno.serve(async (request) => {
           400,
         );
 
-      // As Server Actions compartilham o IP de saída. Limite por identificador.
-      const recoveryKey = await hash(`recovery:${identifier}`);
+      const forwardedFor = request.headers
+        .get("x-forwarded-for")
+        ?.split(",")[0]
+        ?.trim();
+      const recoveryKey = await hash(`recovery:${forwardedFor || identifier}`);
       const { data: permitted, error: limitError } = await admin.rpc(
         "educon_login_attempt",
         { p_key: recoveryKey },
@@ -270,7 +152,6 @@ Deno.serve(async (request) => {
         .select("id")
         .eq("identifier", identifier)
         .eq("status", "pendente")
-        .limit(1)
         .maybeSingle();
       if (lookupError)
         return response(
@@ -287,30 +168,7 @@ Deno.serve(async (request) => {
             500,
           );
       }
-      return response(
-        await requestStudentRecovery(
-          recoveryBackend(admin),
-          mailer,
-          identifier,
-        ),
-      );
-    }
-    if (input.action === "recovery-confirm") {
-      const clean = recoveryConfirmationInput(input);
-      const { data: permitted, error } = await admin.rpc(
-        "educon_login_attempt",
-        {
-          p_key: await hash(`recovery-confirm:${clean.identifier}`),
-        },
-      );
-      if (error || !permitted)
-        return response(
-          { error: "Muitas tentativas. Aguarde 15 minutos e tente novamente." },
-          429,
-        );
-      return response(
-        await confirmStudentRecovery(recoveryBackend(admin), clean),
-      );
+      return response({ ok: true });
     }
     const token = request.headers
       .get("Authorization")

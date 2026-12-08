@@ -30,10 +30,6 @@ export type Credentials = {
 export type ActionResult<T extends object = Record<never, never>> =
   ({ ok: true; error?: never } & T) | { error: string; ok?: never };
 export type FormState = { error?: string; message?: string };
-export type RecoveryState = FormState & {
-  mode?: "code" | "manual";
-  identifier?: string;
-};
 export type NoticeValue =
   { error: string; message?: never } | { message: string; error?: never };
 export type SearchParams = Promise<
