@@ -24,7 +24,12 @@ import {
   closeSchoolYearAction,
   resolvePasswordRecoveryAction,
 } from "@/app/actions/coordinator";
-import { SEGMENTS, SUBJECTS, matches } from "@/services/domain.ts";
+import {
+  SEGMENTS,
+  SUBJECTS,
+  matches,
+  canEnrollInSchoolYear,
+} from "@/services/domain.ts";
 import { Empty, Modal, Notice, useTask, Table } from "./Ui";
 import ScheduleGrid from "./ScheduleGrid";
 const labels = {
@@ -97,7 +102,7 @@ export default function Coordinator({
   async function closeSchoolYear() {
     if (
       !window.confirm(
-        `Encerrar o ano letivo de ${data.schoolYear}? Notas, frequência, horários, turmas e enturmações desse ano ficarão bloqueados para alterações.`,
+        `Encerrar o ano letivo de ${data.schoolYear}? Os registros desse ano ficarão bloqueados para alterações. Os alunos poderão ser transferidos para um ano posterior aberto.`,
       )
     )
       return;
@@ -653,12 +658,10 @@ export default function Coordinator({
                               pending ||
                               !target ||
                               target === s.turma_id ||
-                              data.closedSchoolYears.some(
-                                (year) =>
-                                  classes.find((c) => c.id === target)?.ano ===
-                                    year ||
-                                  classes.find((c) => c.id === s.turma_id)?.ano ===
-                                    year,
+                              !canEnrollInSchoolYear(
+                                classes.find((c) => c.id === s.turma_id)?.ano,
+                                classes.find((c) => c.id === target)?.ano,
+                                data.closedSchoolYears,
                               ) ||
                               classes.find((c) => c.id === target)?.segmento !==
                                 s.segmento
