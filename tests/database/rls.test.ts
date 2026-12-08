@@ -23,9 +23,14 @@ async function login(name: string, role = "authenticated") {
     ids[name] || "",
   ]);
 }
-async function rejected(sql: string, params: unknown[] = []) {
+async function rejected(
+  sql: string,
+  params: unknown[] = [],
+  expected?: RegExp | { code: string; constraint?: string },
+) {
   await db.exec("savepoint rejected");
-  await assert.rejects(q(sql, params));
+  if (expected) await assert.rejects(q(sql, params), expected);
+  else await assert.rejects(q(sql, params));
   await db.exec("rollback to rejected");
 }
 async function diary(
@@ -96,14 +101,14 @@ before(async () => {
         "83999992222",
       ],
     );
-  for (const [id, nome, segmento, prof] of [
-    [c1, "1º Ano A", "FUNDAMENTAL_1", ids.prof],
-    [c2, "2º Ano A", "FUNDAMENTAL_1", ids.other],
-    [c3, "Infantil 1", "PREZINHO", ids.prof],
+  for (const [id, nome, segmento, prof, turno] of [
+    [c1, "1º Ano A", "FUNDAMENTAL_1", ids.prof, "Matutino"],
+    [c2, "2º Ano A", "FUNDAMENTAL_1", ids.other, "Matutino"],
+    [c3, "Infantil 1", "PREZINHO", ids.prof, "Vespertino"],
   ])
     await q(
-      "insert into public.educon_classes(id,nome,segmento,turno,ano,professor_id) values($1,$2,$3,'Matutino',2026,$4)",
-      [id, nome, segmento, prof],
+      "insert into public.educon_classes(id,nome,segmento,turno,ano,professor_id) values($1,$2,$3,$5,2026,$4)",
+      [id, nome, segmento, prof, turno],
     );
   for (const [name, turma] of [
     ["student", c1],
@@ -269,7 +274,7 @@ test("turma e vínculos são salvos em uma transação", async () => {
       id: c1,
       nome: "1º Ano B",
       segmento: "FUNDAMENTAL_1",
-      turno: "Vespertino",
+      turno: "Matutino",
       ano: 2026,
       professor_id: ids.prof,
       alunos: [ids.student],
@@ -288,6 +293,156 @@ test("turma e vínculos são salvos em uma transação", async () => {
       .rows[0].nome,
     "1º Ano B",
   );
+});
+test("regente não pode criar duas turmas no mesmo turno, mesmo em segmentos diferentes", async () => {
+  await login("coord");
+  for (const turno of ["Matutino", "Vespertino"])
+    await rejected(
+      "select public.educon_save_class($1)",
+      [
+        JSON.stringify({
+          nome: "3º Ano A",
+          segmento: "FUNDAMENTAL_1",
+          turno,
+          ano: 2026,
+          professor_id: ids.prof,
+          alunos: [],
+        }),
+      ],
+      /Este professor já possui uma turma neste turno e ano letivo/,
+    );
+  assert.equal((await q("select * from public.educon_classes")).rows.length, 3);
+});
+test("regente pode assumir uma turma em cada turno e reutilizar o turno em outro ano", async () => {
+  await login("coord");
+  for (const [turno, ano] of [
+    ["Vespertino", 2026],
+    ["Matutino", 2027],
+  ])
+    await q("select public.educon_save_class($1)", [
+      JSON.stringify({
+        nome: "3º Ano A",
+        segmento: "FUNDAMENTAL_1",
+        turno,
+        ano,
+        professor_id: ids.other,
+        alunos: [],
+      }),
+    ]);
+  assert.equal(
+    (
+      await q("select * from public.educon_classes where professor_id=$1", [
+        ids.other,
+      ])
+    ).rows.length,
+    3,
+  );
+});
+test("edição bloqueia troca de professor ou turno conflitante e preserva enturmação", async () => {
+  await login("coord");
+  const original = {
+    id: c1,
+    nome: "1º Ano A",
+    segmento: "FUNDAMENTAL_1",
+    turno: "Matutino",
+    ano: 2026,
+    professor_id: ids.prof,
+    alunos: [],
+  };
+  for (const patch of [{ turno: "Vespertino" }, { professor_id: ids.other }])
+    await rejected(
+      "select public.educon_save_class($1)",
+      [JSON.stringify({ ...original, ...patch })],
+      /Este professor já possui uma turma neste turno e ano letivo/,
+    );
+  assert.deepEqual(
+    (
+      await q(
+        "select turno,professor_id from public.educon_classes where id=$1",
+        [c1],
+      )
+    ).rows,
+    [{ turno: "Matutino", professor_id: ids.prof }],
+  );
+  assert.equal(
+    (await q("select id from public.educon_students where turma_id=$1", [c1]))
+      .rows.length,
+    2,
+  );
+});
+test("edição bloqueia mudança de ano que duplicaria a regência", async () => {
+  await login("coord");
+  const data = {
+    nome: "3º Ano A",
+    segmento: "FUNDAMENTAL_1",
+    turno: "Matutino",
+    ano: 2027,
+    professor_id: ids.prof,
+    alunos: [],
+  };
+  const id = (
+    await q("select public.educon_save_class($1) as id", [JSON.stringify(data)])
+  ).rows[0].id;
+  await rejected(
+    "select public.educon_save_class($1)",
+    [JSON.stringify({ ...data, id, ano: 2026 })],
+    /Este professor já possui uma turma/,
+  );
+});
+test("constraint impede duplicidade por INSERT e UPDATE diretos", async () => {
+  await login("coord");
+  const expected = {
+    code: "23505",
+    constraint: "educon_classes_teacher_shift_year_key",
+  };
+  await rejected(
+    "insert into public.educon_classes(nome,segmento,turno,ano,professor_id) values('3º Ano A','FUNDAMENTAL_1','Matutino',2026,$1)",
+    [ids.prof],
+    expected,
+  );
+  await rejected(
+    "update public.educon_classes set turno='Matutino' where id=$1",
+    [c3],
+    expected,
+  );
+});
+test("excluir uma turma libera o turno para outra turma do mesmo regente", async () => {
+  await login("coord");
+  await q("select public.educon_enroll($1,null)", [ids.infant]);
+  await q("delete from public.educon_classes where id=$1", [c3]);
+  await q("select public.educon_save_class($1)", [
+    JSON.stringify({
+      nome: "3º Ano A",
+      segmento: "FUNDAMENTAL_1",
+      turno: "Vespertino",
+      ano: 2026,
+      professor_id: ids.prof,
+      alunos: [],
+    }),
+  ]);
+});
+test("migration recusa duplicidades antigas sem apagar turmas", async () => {
+  await db.exec(
+    "alter table public.educon_classes drop constraint educon_classes_teacher_shift_year_key",
+  );
+  await q("update public.educon_classes set turno='Matutino' where id=$1", [
+    c3,
+  ]);
+  const file = (
+    await readdir(new URL("../../supabase/migrations/", import.meta.url))
+  ).find((name) => name.endsWith("_limit_teacher_classes_per_shift.sql"));
+  assert.ok(file);
+  const sql = await readFile(
+    new URL(`../../supabase/migrations/${file}`, import.meta.url),
+    "utf8",
+  );
+  await db.exec("savepoint migration_check");
+  await assert.rejects(
+    db.exec(sql),
+    /Há professores vinculados a mais de uma turma/,
+  );
+  await db.exec("rollback to migration_check");
+  assert.equal((await q("select * from public.educon_classes")).rows.length, 3);
 });
 test("professor desativado perde acesso mesmo com identidade ainda válida", async () => {
   await q("update public.educon_profiles set ativo=false where id=$1", [
@@ -441,17 +596,28 @@ test("horários são gerenciados pela coordenação e vistos por professor e alu
     }),
   ]);
   await login("prof");
-  assert.equal((await q("select * from public.educon_schedules")).rows.length, 1);
+  assert.equal(
+    (await q("select * from public.educon_schedules")).rows.length,
+    1,
+  );
   await login("student");
-  assert.equal((await q("select * from public.educon_schedules")).rows.length, 1);
+  assert.equal(
+    (await q("select * from public.educon_schedules")).rows.length,
+    1,
+  );
   await login("otherStudent");
-  assert.equal((await q("select * from public.educon_schedules")).rows.length, 0);
+  assert.equal(
+    (await q("select * from public.educon_schedules")).rows.length,
+    0,
+  );
   await login("coord");
-  const scheduleId = (
-    await q("select id from public.educon_schedules")
-  ).rows[0].id as string;
+  const scheduleId = (await q("select id from public.educon_schedules")).rows[0]
+    .id as string;
   await q("select public.educon_delete_schedule($1)", [scheduleId]);
-  assert.equal((await q("select * from public.educon_schedules")).rows.length, 0);
+  assert.equal(
+    (await q("select * from public.educon_schedules")).rows.length,
+    0,
+  );
 });
 test("histórico impede exclusão e alteração de ano/segmento", async () => {
   await login("prof");

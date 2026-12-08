@@ -6,7 +6,7 @@ import {
   TERMS,
   HOME,
 } from "../data/data.ts";
-import type { ForumAudience } from "../data/models.ts";
+import type { ClassModel, ForumAudience } from "../data/models.ts";
 export * from "../data/data.ts";
 export const digits = (value: unknown) =>
   String(value ?? "").replace(/\D/g, "");
@@ -139,6 +139,21 @@ export function classInput(input: unknown) {
     alunos: [...new Set(data.alunos.map(uuid))],
   };
 }
+export function teacherHasClassInShift(
+  classes: Pick<ClassModel, "id" | "professor_id" | "turno" | "ano">[],
+  teacherId: string,
+  shift: ClassModel["turno"],
+  year: number,
+  editingId?: string,
+) {
+  return classes.some(
+    (item) =>
+      item.id !== editingId &&
+      item.professor_id === teacherId &&
+      item.turno === shift &&
+      item.ano === year,
+  );
+}
 export function grade(value: unknown) {
   if (value === null || value === "" || value === undefined) return null;
   if (
@@ -194,10 +209,7 @@ export function scheduleInput(input: unknown) {
   if (!Number.isInteger(weekday) || weekday < 1 || weekday > 6)
     throw new Error("Dia da semana inválido.");
   const time = (value: unknown, label: string) => {
-    if (
-      typeof value !== "string" ||
-      !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)
-    )
+    if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))
       throw new Error(`${label} inválido.`);
     return value;
   };

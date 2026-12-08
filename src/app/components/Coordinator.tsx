@@ -596,6 +596,7 @@ export default function Coordinator({
               record={modal.record}
               students={students}
               teachers={teachers}
+              classes={classes}
               pending={pending}
               submit={submitClass}
               close={close}

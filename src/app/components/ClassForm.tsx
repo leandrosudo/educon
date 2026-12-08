@@ -8,6 +8,7 @@ import {
   isSegment,
   matches,
   today,
+  teacherHasClassInShift,
 } from "@/services/domain.ts";
 import { Field } from "./Ui";
 
@@ -15,6 +16,7 @@ export function ClassForm({
   record,
   students,
   teachers,
+  classes,
   pending,
   submit,
   close,
@@ -22,6 +24,7 @@ export function ClassForm({
   record?: ClassModel;
   students: StudentModel[];
   teachers: TeacherModel[];
+  classes: ClassModel[];
   pending: boolean;
   submit: (event: SubmitEvent<HTMLFormElement>) => Promise<void>;
   close: () => void;
@@ -30,6 +33,27 @@ export function ClassForm({
       record?.segmento || "PREZINHO",
     ),
     [search, setSearch] = useState("");
+  const [shift, setShift] = useState<ClassModel["turno"]>(
+    record?.turno || "Matutino",
+  );
+  const [year, setYear] = useState(
+    String(record?.ano || Number(today().slice(0, 4))),
+  );
+  const [teacherId, setTeacherId] = useState(record?.professor_id || "");
+  const availableTeachers = teachers.filter(
+    (teacher) =>
+      teacher.ativo &&
+      !teacherHasClassInShift(
+        classes,
+        teacher.id,
+        shift,
+        Number(year),
+        record?.id,
+      ),
+  );
+  const selectedTeacher = availableTeachers.some((t) => t.id === teacherId)
+    ? teacherId
+    : "";
   const [selected, setSelected] = useState(
     students.filter((s) => record && s.turma_id === record.id).map((s) => s.id),
   );
@@ -74,7 +98,17 @@ export function ClassForm({
         </label>
         <label>
           Turno
-          <select name="turno" defaultValue={record?.turno || "Matutino"}>
+          <select
+            name="turno"
+            value={shift}
+            onChange={(e) => {
+              if (
+                e.target.value === "Matutino" ||
+                e.target.value === "Vespertino"
+              )
+                setShift(e.target.value);
+            }}
+          >
             <option>Matutino</option>
             <option>Vespertino</option>
           </select>
@@ -85,30 +119,35 @@ export function ClassForm({
           type="number"
           min={2000}
           max={2100}
-          defaultValue={record?.ano || Number(today().slice(0, 4))}
+          value={year}
+          onChange={(e) => setYear(e.target.value)}
           required
         />
         <label className="span-2">
           Professor regente
           <select
             name="professor_id"
-            defaultValue={record?.professor_id || ""}
+            value={selectedTeacher}
+            onChange={(e) => setTeacherId(e.target.value)}
             required
           >
-            <option value="">Selecione um professor ativo</option>
-            {teachers
-              .filter((t) => t.ativo)
-              .map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.nome}
-                </option>
-              ))}
+            <option value="">Selecione um professor disponível</option>
+            {availableTeachers.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.nome}
+              </option>
+            ))}
           </select>
         </label>
       </div>
-      {!teachers.some((t) => t.ativo) && (
+      <p className="muted">
+        Cada professor pode assumir uma turma por turno em cada ano letivo.
+      </p>
+      {!availableTeachers.length && (
         <p className="notice error">
-          Cadastre ou ative um professor antes de criar a turma.
+          {teachers.some((t) => t.ativo)
+            ? "Nenhum professor disponível para este turno e ano letivo. Selecione outro turno ou cadastre outro professor."
+            : "Cadastre ou ative um professor antes de criar a turma."}
         </p>
       )}
       <fieldset>
@@ -161,7 +200,7 @@ export function ClassForm({
         >
           Cancelar
         </button>
-        <button disabled={pending || !teachers.some((t) => t.ativo)}>
+        <button disabled={pending || !selectedTeacher}>
           {pending ? "Salvando…" : "Salvar turma"}
         </button>
       </div>

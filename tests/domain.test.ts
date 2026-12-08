@@ -5,6 +5,7 @@ import {
   teacherUsername,
   accountInput,
   classInput,
+  teacherHasClassInShift,
   diaryInput,
   grade,
   mean,
@@ -78,6 +79,31 @@ test("turmas: nome compatível, UUIDs, turno e ano", () => {
   assert.equal(classInput(data).alunos.length, 1);
   assert.throws(() => classInput({ ...data, segmento: "PREZINHO" }));
   assert.throws(() => classInput({ ...data, ano: "NaN" }));
+});
+test("disponibilidade do regente considera turno, ano e a própria turma em edição", () => {
+  const classes = [
+    {
+      id: "turma-atual",
+      professor_id: id,
+      turno: "Matutino" as const,
+      ano: 2026,
+    },
+  ];
+  assert.equal(teacherHasClassInShift(classes, id, "Matutino", 2026), true);
+  assert.equal(teacherHasClassInShift(classes, id, "Vespertino", 2026), false);
+  assert.equal(teacherHasClassInShift(classes, id, "Matutino", 2027), false);
+  assert.equal(
+    teacherHasClassInShift(classes, "outro-professor", "Matutino", 2026),
+    false,
+  );
+  assert.equal(
+    teacherHasClassInShift(classes, id, "Matutino", 2026, "turma-atual"),
+    false,
+  );
+  assert.equal(
+    teacherHasClassInShift(classes, id, "Matutino", 2026, "outra-turma"),
+    true,
+  );
 });
 test("notas vazias não são zero; médias exigem N1 e N2 e arredondam", () => {
   assert.equal(grade(""), null);
