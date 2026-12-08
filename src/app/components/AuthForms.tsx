@@ -1,6 +1,11 @@
 "use client";
 import { useActionState } from "react";
-import { loginAction, passwordAction } from "@/app/actions/auth";
+import Link from "next/link";
+import {
+  loginAction,
+  passwordAction,
+  recoveryAction,
+} from "@/app/actions/auth";
 export function LoginForm() {
   const [state, action, pending] = useActionState(loginAction, {});
   return (
@@ -42,8 +47,42 @@ export function LoginForm() {
         {pending ? "Entrando…" : "Entrar no portal →"}
       </button>
       <p className="muted small">
-        Precisa recuperar seu acesso? Procure a coordenação da escola.
+        Esqueceu sua senha? <Link href="/recuperar-senha">Solicite ajuda à coordenação</Link>.
       </p>
+    </form>
+  );
+}
+export function RecoveryForm() {
+  const [state, action, pending] = useActionState(recoveryAction, {});
+  return (
+    <form action={action} className="stack">
+      <p className="muted">
+        Informe seu usuário, matrícula ou e-mail para registrar uma solicitação
+        de recuperação. A coordenação verificará o cadastro.
+      </p>
+      <label>
+        Usuário ou e-mail
+        <input
+          name="identifier"
+          autoComplete="username"
+          required
+          maxLength={254}
+          placeholder="Informe seu usuário ou e-mail"
+        />
+      </label>
+      {state.error && (
+        <p role="alert" className="notice error">
+          {state.error}
+        </p>
+      )}
+      {state.message && (
+        <p role="status" className="notice success">
+          {state.message}
+        </p>
+      )}
+      <button disabled={pending}>
+        {pending ? "Enviando…" : "Solicitar recuperação"}
+      </button>
     </form>
   );
 }

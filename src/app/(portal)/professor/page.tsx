@@ -40,6 +40,12 @@ export default async function TeacherPage({
       : query.tab === "horarios"
         ? "horarios"
         : "diario";
+  const schoolYearResult = await allRowsOptional(() =>
+    client
+      .from("educon_school_years")
+      .select("ano,fechado_em,fechado_por")
+      .order("ano", { ascending: false }),
+  );
   let students: ClassStudent[] = [];
   let records: DiaryRecord[] = [];
   let schedules: ScheduleModel[] = [];
@@ -107,6 +113,11 @@ export default async function TeacherPage({
       records={records}
       schedules={schedules}
       schedulesAvailable={schedulesAvailable}
+      closedSchoolYears={
+        schoolYearResult.available
+          ? schoolYearResult.rows.map((row) => row.ano)
+          : []
+      }
     />
   );
 }

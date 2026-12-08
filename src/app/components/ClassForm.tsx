@@ -17,6 +17,7 @@ export function ClassForm({
   students,
   teachers,
   classes,
+  closedYears,
   pending,
   submit,
   close,
@@ -25,6 +26,7 @@ export function ClassForm({
   students: StudentModel[];
   teachers: TeacherModel[];
   classes: ClassModel[];
+  closedYears: number[];
   pending: boolean;
   submit: (event: SubmitEvent<HTMLFormElement>) => Promise<void>;
   close: () => void;
@@ -54,6 +56,9 @@ export function ClassForm({
   const selectedTeacher = availableTeachers.some((t) => t.id === teacherId)
     ? teacherId
     : "";
+  const yearClosed =
+    closedYears.includes(Number(year)) ||
+    (record !== undefined && closedYears.includes(record.ano));
   const [selected, setSelected] = useState(
     students.filter((s) => record && s.turma_id === record.id).map((s) => s.id),
   );
@@ -150,6 +155,12 @@ export function ClassForm({
             : "Cadastre ou ative um professor antes de criar a turma."}
         </p>
       )}
+      {yearClosed && (
+        <p className="notice error" role="alert">
+          O ano letivo selecionado está encerrado. Esta turma não pode ser
+          criada, editada ou receber alterações.
+        </p>
+      )}
       <fieldset>
         <legend>Alunos da turma · {selected.length} selecionados</legend>
         <label>
@@ -200,7 +211,7 @@ export function ClassForm({
         >
           Cancelar
         </button>
-        <button disabled={pending || !selectedTeacher}>
+        <button disabled={pending || !selectedTeacher || yearClosed}>
           {pending ? "Salvando…" : "Salvar turma"}
         </button>
       </div>

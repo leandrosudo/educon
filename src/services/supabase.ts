@@ -52,6 +52,10 @@ type ManageRequest =
       id: string;
       active?: boolean;
     };
+type RecoveryRequest = {
+  action: "recovery-request";
+  identifier: string;
+};
 export function accounts(
   body: LoginRequest,
   token?: string,
@@ -64,8 +68,9 @@ export function accounts(
   body: ManageRequest,
   token: string,
 ): Promise<{ ok: true }>;
+export function accounts(body: RecoveryRequest): Promise<{ ok: true }>;
 export async function accounts(
-  body: LoginRequest | CreateRequest | ManageRequest,
+  body: LoginRequest | CreateRequest | ManageRequest | RecoveryRequest,
   token?: string,
 ) {
   const response = await fetch(
@@ -117,6 +122,11 @@ export async function accounts(
       senha: result.senha,
       perfil: result.perfil,
     };
+  }
+  if (body.action === "recovery-request") {
+    if (result.ok !== true)
+      throw new Error("Não foi possível registrar a solicitação.");
+    return { ok: true as const };
   }
   if (result.ok !== true)
     throw new Error("Não foi possível concluir a operação.");

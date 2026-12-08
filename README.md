@@ -12,7 +12,7 @@ Portal acadêmico do Colégio Primeiro Sol. Esta branch migra os fluxos implemen
 | Aluno       | Primeiro acesso, troca de senha, boletim numérico ou conceitual, frequência, histórico por turma/ano, impressão e leitura dos avisos destinados a alunos                                                                                                                            |
 | Todos       | Sessão validada no servidor, proteção por perfil, logout, tratamento de erros e telas responsivas                                                                                                                                                                                   |
 
-O detalhamento da paridade está em [docs/migracao.md](docs/migracao.md). Horários e recuperação automática por e-mail, que eram somente links/alertas na versão anterior, continuam fora das funcionalidades concluídas.
+O detalhamento da paridade está em [docs/migracao.md](docs/migracao.md). A recuperação de acesso registra pedidos para a coordenação, sem envio automático de e-mail nesta configuração. O encerramento do ano letivo bloqueia alterações nos registros acadêmicos do ano encerrado.
 
 ## Executar
 
@@ -40,9 +40,9 @@ O Next.js precisa apenas da URL e da chave **publicável**. Chaves secretas e `s
 
 ## Banco de dados
 
-A migração inicial está em `supabase/migrations/20261206005032_educon_nextjs.sql`; a migração `20261206170000_forum_notices.sql` adiciona o fórum e o bucket privado de imagens. As dez tabelas da aplicação têm prefixo `educon_`. O bucket `educon-forum` aceita imagens JPG, PNG e WEBP de até 5 MB e é criado pela migração. As seis tabelas experimentais antigas (`alunos`, `frequencias`, `notas`, `perfis`, `professores` e `turmas`) foram removidas pela migração `20261206143256_remove_unused_legacy_tables.sql`, após confirmar que estavam vazias e sem uso. A migração interrompe a limpeza se encontrar dados ou dependências externas, sem `CASCADE`. Os dados da antiga aplicação ficam no navegador e não são importados automaticamente. As contas de demonstração da `develop` original estão em `supabase/seed.sql`, para execução explícita pelo administrador.
+A migração inicial está em `supabase/migrations/20261206005032_educon_nextjs.sql`; a migração `20261206170000_forum_notices.sql` adiciona o fórum e o bucket privado de imagens. As tabelas da aplicação têm prefixo `educon_`. O bucket `educon-forum` aceita imagens JPG, PNG e WEBP de até 5 MB e é criado pela migração. As seis tabelas experimentais antigas (`alunos`, `frequencias`, `notas`, `perfis`, `professores` e `turmas`) foram removidas pela migração `20261206143256_remove_unused_legacy_tables.sql`, após confirmar que estavam vazias e sem uso. A migração interrompe a limpeza se encontrar dados ou dependências externas, sem `CASCADE`. Os dados da antiga aplicação ficam no navegador e não são importados automaticamente. As contas de demonstração da `develop` original estão em `supabase/seed.sql`, para execução explícita pelo administrador.
 
-O gerenciamento de horários usa `educon_schedules` e a migração `20261207140000_school_schedules.sql`. No projeto Educon já conectado, aplique somente essa nova migração pelo SQL Editor do Supabase; não reaplique a migração inicial. Sem ela, o portal continua acessível, mas informa que os horários não estão habilitados.
+O gerenciamento de horários usa `educon_schedules` e a migração `20261207140000_school_schedules.sql`. A recuperação de acesso e o encerramento do ano usam as tabelas e regras da migração `20261208110000_password_recovery_and_school_year_close.sql`. No projeto Educon já conectado, aplique apenas as novas migrações pelo SQL Editor do Supabase, na ordem; não reaplique a migração inicial. Sem a última migração, o portal informa que a recuperação e o fechamento do ano ainda não estão habilitados.
 
 Para um projeto novo, aplique a migração pelo fluxo oficial de migrations do Supabase. Para desenvolvimento local, o CLI usa `supabase/config.jsonc`, PostgreSQL 17 e cadastro público desabilitado.
 
@@ -54,12 +54,13 @@ A configuração remota de Auth é independente do arquivo local. O portal não 
 
 ## Função de contas
 
-`supabase/functions/educon-accounts/index.ts` concentra criação de contas e validação de login. Após autenticar o CLI e selecionar o projeto correto, use o comando oficial de deploy de Edge Functions para `educon-accounts`.
+`supabase/functions/educon-accounts/index.ts` concentra criação de contas, validação de login e registro das solicitações de recuperação. Após autenticar o CLI e selecionar o projeto correto, publique a versão atualizada da Edge Function `educon-accounts`.
 
 `verify_jwt = false` permite receber o login ainda sem sessão. As demais operações validam o bearer token com `auth.getUser()` e verificam o perfil atual no banco. Criação de alunos/professores e mudanças de situação exigem coordenação ativa e primeiro acesso concluído. A chave de serviço fica apenas no ambiente da Edge Function.
 
 - Alunos entram com a matrícula; professores, com `nome.sobrenome`, com sufixo em caso de colisão.
 - As identidades de autenticação usam aliases técnicos `@acesso.educon.invalid`. O e-mail informado no cadastro é um contato, podendo ser compartilhado por irmãos; não recebe mensagens automáticas.
+- Solicitações de recuperação são registradas para a coordenação sem confirmar se o identificador existe. A redefinição é feita pelo procedimento da escola; marcar o pedido como atendido apenas registra o acompanhamento.
 - Senhas temporárias são aleatórias e exibidas uma única vez à coordenação. A primeira troca exige a senha atual.
 - O login limita tentativas por identificador. Use também os controles de abuso do Supabase na implantação pública.
 

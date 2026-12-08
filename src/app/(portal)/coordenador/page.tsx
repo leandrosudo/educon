@@ -14,7 +14,21 @@ export default async function CoordinatorPage({
   const query = Object.fromEntries(
     Object.entries(params).map(([key, value]) => [key, singleParam(value)]),
   );
-  const [students, teachers, classes, profiles, scheduleResult] =
+  const schoolYear = Number(
+    new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      timeZone: "America/Fortaleza",
+    }).format(new Date()),
+  );
+  const [
+    students,
+    teachers,
+    classes,
+    profiles,
+    scheduleResult,
+    schoolYearResult,
+    recoveryResult,
+  ] =
     await Promise.all([
       allRows(() =>
         client.from("educon_students").select("*").order("nome").order("id"),
@@ -41,6 +55,20 @@ export default async function CoordinatorPage({
           .order("inicio")
           .order("id"),
       ),
+      allRowsOptional(() =>
+        client
+          .from("educon_school_years")
+          .select("ano,fechado_em,fechado_por")
+          .order("ano", { ascending: false }),
+      ),
+      allRowsOptional(() =>
+        client
+          .from("educon_password_recovery_requests")
+          .select("*")
+          .eq("status", "pendente")
+          .order("requested_at", { ascending: false })
+          .order("id"),
+      ),
     ]);
   const data = {
     students,
@@ -51,6 +79,12 @@ export default async function CoordinatorPage({
       ...t,
       ativo: profiles.find((p) => p.id === t.id)?.ativo ?? false,
     })),
+    schoolYear,
+    closedSchoolYears: schoolYearResult.rows.map((row) => row.ano),
+    schoolYearClosed: schoolYearResult.rows.some((row) => row.ano === schoolYear),
+    schoolYearAvailable: schoolYearResult.available,
+    recoveryRequests: recoveryResult.rows,
+    recoveryRequestsAvailable: recoveryResult.available,
   };
   return (
     <Coordinator

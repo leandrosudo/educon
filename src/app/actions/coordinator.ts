@@ -93,6 +93,43 @@ export async function deleteScheduleAction(id: string): Promise<ActionResult> {
     return { error: errorMessage(error) };
   }
 }
+export async function closeSchoolYearAction(): Promise<ActionResult> {
+  const { client } = await requireProfile(["coordenacao"]);
+  try {
+    const year = Number(
+      new Intl.DateTimeFormat("en-US", {
+        year: "numeric",
+        timeZone: "America/Fortaleza",
+      }).format(new Date()),
+    );
+    const { error } = await client.rpc("educon_close_school_year", {
+      p_year: year,
+    });
+    databaseError(error);
+    revalidatePath("/coordenador");
+    revalidatePath("/professor");
+    revalidatePath("/aluno");
+    return { ok: true };
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+}
+export async function resolvePasswordRecoveryAction(
+  id: string,
+): Promise<ActionResult> {
+  const { client } = await requireProfile(["coordenacao"]);
+  try {
+    const { error } = await client.rpc(
+      "educon_resolve_password_recovery_request",
+      { p_id: uuid(id) },
+    );
+    databaseError(error);
+    revalidatePath("/coordenador");
+    return { ok: true };
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+}
 export async function deleteClassAction(id: string): Promise<ActionResult> {
   const { client } = await requireProfile(["coordenacao"]);
   try {
