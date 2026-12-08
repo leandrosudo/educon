@@ -565,6 +565,16 @@ legend {
   gap: 20px;
   margin-bottom: 28px;
 }
+.school-year-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.school-year-control button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 .page-heading .eyebrow {
   margin-bottom: 9px;
 }

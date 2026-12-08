@@ -641,3 +641,292 @@ test("boletim histórico continua acessível ao aluno após transferência", asy
     0,
   );
 });
+test("encerramento do ano preserva a leitura e bloqueia alterações acadêmicas", async () => {
+  const schoolYear = Number(
+    new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      timeZone: "America/Fortaleza",
+    }).format(new Date()),
+  );
+  const closedClass = "10000000-0000-4000-8000-000000000004";
+  const futureClass = "10000000-0000-4000-8000-000000000005";
+  await login("coord");
+  await q(
+    "insert into public.educon_classes(id,nome,segmento,turno,ano,professor_id) values($1,'5º Ano C','FUNDAMENTAL_1','Vespertino',$2,$3)",
+    [closedClass, schoolYear, ids.other],
+  );
+  await q("select public.educon_enroll($1,$2)", [ids.student, closedClass]);
+  await q("select public.educon_close_school_year($1)", [schoolYear]);
+  assert.equal(
+    (await q("select ano from public.educon_school_years")).rows[0].ano,
+    schoolYear,
+  );
+  await rejected(
+    "select public.educon_close_school_year($1)",
+    [schoolYear],
+    /já está encerrado/,
+  );
+  await q(
+    "insert into public.educon_classes(id,nome,segmento,turno,ano,professor_id) values($1,'1º Ano A','FUNDAMENTAL_1','Matutino',$2,$3)",
+    [futureClass, schoolYear + 1, ids.prof],
+  );
+  assert.equal(
+    (
+      await q("select id from public.educon_classes where id=$1", [futureClass])
+    ).rows.length,
+    1,
+  );
+
+  await login("other");
+  await rejected(
+    "select public.educon_save_diary($1,$2,$3,$4,$5)",
+    [
+      closedClass,
+      "notas",
+      null,
+      1,
+      JSON.stringify([note(ids.student)]),
+    ],
+    /está encerrado/,
+  );
+  await login("coord");
+  await rejected(
+    "insert into public.educon_schedules(turma_id,dia_semana,inicio,fim,disciplina) values($1,1,'07:00','07:50','Matemática')",
+    [closedClass],
+    /está encerrado/,
+  );
+  await rejected(
+    "update public.educon_classes set nome=$1 where id=$2",
+    ["5º Ano B", closedClass],
+    /está encerrado/,
+  );
+  await rejected(
+    "select public.educon_enroll($1,$2)",
+    [ids.otherStudent, closedClass],
+    /está encerrado/,
+  );
+});
+test("alunos avançam para um ano aberto após fechamento sem alterar o histórico", async () => {
+  const year = Number(
+    (
+      await q(
+        "select extract(year from now() at time zone 'America/Fortaleza')::integer as ano",
+      )
+    ).rows[0].ano,
+  );
+  const futureClass = "10000000-0000-4000-8000-000000000004";
+  const futureInfantClass = "10000000-0000-4000-8000-000000000005";
+  const pastClass = "10000000-0000-4000-8000-000000000006";
+  await login("coord");
+  await q("update public.educon_classes set ano=$1", [year]);
+  await login("prof");
+  await diary([note()]);
+  await q("select public.educon_save_diary($1,'frequencias',$2,1,$3)", [
+    c1,
+    `${year}-03-05`,
+    JSON.stringify([
+      { aluno_id: ids.student, status: "P", observacao: "Presente" },
+    ]),
+  ]);
+  await diary(
+    [
+      {
+        aluno_id: ids.infant,
+        conceito: "Em Desenvolvimento",
+        parecer: "Em desenvolvimento",
+      },
+    ],
+    "conceitos",
+    c3,
+  );
+  const tables = ["educon_grades", "educon_attendance", "educon_concepts"];
+  const history = await Promise.all(
+    tables.map((table) => q(`select * from public.${table} order by id`)),
+  );
+  await login("coord");
+  for (const [id, name, segment, shift, classYear] of [
+    [futureClass, "2º Ano A", "FUNDAMENTAL_1", "Matutino", year + 1],
+    [futureInfantClass, "Infantil 2", "PREZINHO", "Vespertino", year + 1],
+    [pastClass, "1º Ano A", "FUNDAMENTAL_1", "Matutino", year - 1],
+  ]) {
+    await q(
+      "insert into public.educon_classes(id,nome,segmento,turno,ano,professor_id) values($1,$2,$3,$4,$5,$6)",
+      [id, name, segment, shift, classYear, ids.prof],
+    );
+  }
+  await q("select public.educon_close_school_year($1)", [year]);
+  for (const target of [null, c2, pastClass]) {
+    await rejected(
+      "select public.educon_enroll($1,$2)",
+      [ids.student, target],
+      /está encerrado/,
+    );
+  }
+  await q("select public.educon_enroll($1,$2)", [ids.student, futureClass]);
+  await q("select public.educon_enroll($1,$2)", [
+    ids.infant,
+    futureInfantClass,
+  ]);
+  assert.equal(
+    (
+      await q("select turma_id from public.educon_students where id=$1", [
+        ids.student,
+      ])
+    ).rows[0].turma_id,
+    futureClass,
+  );
+  assert.equal(
+    (
+      await q("select turma_id from public.educon_students where id=$1", [
+        ids.infant,
+      ])
+    ).rows[0].turma_id,
+    futureInfantClass,
+  );
+  for (const [i, table] of tables.entries()) {
+    assert.deepEqual(
+      (await q(`select * from public.${table} order by id`)).rows,
+      history[i].rows,
+    );
+  }
+  await rejected(
+    "select public.educon_enroll($1,$2)",
+    [ids.student, c1],
+    /está encerrado/,
+  );
+  await login("student");
+  assert.equal(
+    (await q("select id from public.educon_classes where id=$1", [c1])).rows
+      .length,
+    1,
+  );
+  assert.equal(
+    Number(
+      (await q("select n1 from public.educon_grades where turma_id=$1", [c1]))
+        .rows[0].n1,
+    ),
+    8,
+  );
+  assert.equal(
+    (
+      await q("select status from public.educon_attendance where turma_id=$1", [
+        c1,
+      ])
+    ).rows[0].status,
+    "P",
+  );
+  await login("infant");
+  assert.equal(
+    (
+      await q("select conceito from public.educon_concepts where turma_id=$1", [
+        c3,
+      ])
+    ).rows[0].conceito,
+    "Em Desenvolvimento",
+  );
+});
+test("professor consulta anos encerrados sem ganhar permissão para modificá-los", async () => {
+  const year = Number(
+    (
+      await q(
+        "select extract(year from now() at time zone 'America/Fortaleza')::integer as ano",
+      )
+    ).rows[0].ano,
+  );
+  await login("coord");
+  await q("update public.educon_classes set ano=$1", [year]);
+  await q("select public.educon_close_school_year($1)", [year]);
+  await login("prof");
+  assert.deepEqual(
+    (await q("select ano from public.educon_school_years")).rows,
+    [{ ano: year }],
+  );
+  await rejected(
+    "select public.educon_close_school_year($1)",
+    [year],
+    /Acesso restrito à coordenação/,
+  );
+  await rejected("update public.educon_school_years set fechado_em=now()", [], {
+    code: "42501",
+  });
+  await rejected("delete from public.educon_school_years", [], {
+    code: "42501",
+  });
+  await rejected(
+    "insert into public.educon_school_years(ano,fechado_por) values($1,$2)",
+    [year + 1, ids.prof],
+    { code: "42501" },
+  );
+  await rejected(
+    "select public.educon_save_diary($1,'notas',null,1,$2)",
+    [c1, JSON.stringify([note()])],
+    /está encerrado/,
+  );
+
+  await login("student");
+  assert.deepEqual(
+    (await q("select ano from public.educon_school_years")).rows,
+    [],
+  );
+  await login("", "anon");
+  await rejected("select ano from public.educon_school_years", [], {
+    code: "42501",
+  });
+  await login("coord", "service_role");
+  await q("update public.educon_profiles set ativo=false where id=$1", [
+    ids.prof,
+  ]);
+  await login("prof");
+  assert.deepEqual(
+    (await q("select ano from public.educon_school_years")).rows,
+    [],
+  );
+  await login("coord", "service_role");
+  await q(
+    "update public.educon_profiles set ativo=true, primeiro_acesso=true where id=$1",
+    [ids.prof],
+  );
+  await login("prof");
+  assert.deepEqual(
+    (await q("select ano from public.educon_school_years")).rows,
+    [],
+  );
+});
+test("solicitações de recuperação são privadas e só a coordenação as conclui", async () => {
+  await db.exec("reset role; set role service_role");
+  const { rows } = await q(
+    "insert into public.educon_password_recovery_requests(identifier) values('2026student') returning id",
+  );
+  const requestId = rows[0].id;
+
+  await login("prof");
+  assert.equal(
+    (await q("select id from public.educon_password_recovery_requests")).rows
+      .length,
+    0,
+  );
+  await rejected(
+    "select public.educon_resolve_password_recovery_request($1)",
+    [requestId],
+    /Acesso restrito à coordenação/,
+  );
+
+  await login("coord");
+  assert.equal(
+    (await q("select id from public.educon_password_recovery_requests")).rows
+      .length,
+    1,
+  );
+  await q("select public.educon_resolve_password_recovery_request($1)", [
+    requestId,
+  ]);
+  assert.equal(
+    (
+      await q(
+        "select status from public.educon_password_recovery_requests where id=$1",
+        [requestId],
+      )
+    ).rows[0].status,
+    "atendida",
+  );
+});

@@ -7,6 +7,7 @@ import type {
   ClassModel,
   TeacherModel,
   ScheduleModel,
+  PasswordRecoveryRequest,
 } from "@/data/models";
 import { AccountForm } from "./AccountForm";
 import { ClassForm } from "./ClassForm";
@@ -20,8 +21,15 @@ import {
   manageAccountAction,
   saveScheduleAction,
   deleteScheduleAction,
+  closeSchoolYearAction,
+  resolvePasswordRecoveryAction,
 } from "@/app/actions/coordinator";
-import { SEGMENTS, SUBJECTS, matches } from "@/services/domain.ts";
+import {
+  SEGMENTS,
+  SUBJECTS,
+  matches,
+  canEnrollInSchoolYear,
+} from "@/services/domain.ts";
 import { Empty, Modal, Notice, useTask, Table } from "./Ui";
 import ScheduleGrid from "./ScheduleGrid";
 const labels = {
@@ -39,6 +47,12 @@ type CoordinatorData = {
   classes: ClassModel[];
   schedules: ScheduleModel[];
   schedulesAvailable: boolean;
+  schoolYear: number;
+  schoolYearClosed: boolean;
+  schoolYearAvailable: boolean;
+  closedSchoolYears: number[];
+  recoveryRequests: PasswordRecoveryRequest[];
+  recoveryRequestsAvailable: boolean;
 };
 type CoordinatorModal =
   | { type: "account"; kind: AccountKind }
@@ -63,6 +77,17 @@ export default function Coordinator({
     [target, setTarget] = useState("");
   const { students, teachers, classes, schedules } = data;
   const { run, pending, notice, setNotice } = useTask();
+  const editableScheduleClasses = classes.filter(
+    (item) => !data.closedSchoolYears.includes(item.ano),
+  );
+  const scheduleClassLocked =
+    modal?.type === "schedule" &&
+    Boolean(
+      modal.record &&
+        data.closedSchoolYears.includes(
+          classes.find((item) => item.id === modal.record?.turma_id)?.ano || -1,
+        ),
+    );
   const className = (id: string | null) => {
     const c = classes.find((c) => c.id === id);
     return c ? `${c.nome} · ${c.ano}` : "Não enturmado";
@@ -74,6 +99,24 @@ export default function Coordinator({
   const close = () => {
     if (!pending) setModal(null);
   };
+  async function closeSchoolYear() {
+    if (
+      !window.confirm(
+        `Encerrar o ano letivo de ${data.schoolYear}? Os registros desse ano ficarão bloqueados para alterações. Os alunos poderão ser transferidos para um ano posterior aberto.`,
+      )
+    )
+      return;
+    await run(
+      closeSchoolYearAction,
+      `Ano letivo ${data.schoolYear} encerrado. Os registros foram preservados e bloqueados.`,
+    );
+  }
+  async function resolveRecoveryRequest(id: string) {
+    await run(
+      () => resolvePasswordRecoveryAction(id),
+      "Solicitação marcada como atendida.",
+    );
+  }
   async function submitAccount(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (modal?.type !== "account") return;
@@ -137,6 +180,23 @@ export default function Coordinator({
           <h1>{labels[tab]}</h1>
           <p className="muted">Organize a escola e acompanhe cada etapa.</p>
         </div>
+        <div className="school-year-control">
+          <span className={`badge ${data.schoolYearClosed ? "green" : "amber"}`}>
+            Ano {data.schoolYear} ·{" "}
+            {data.schoolYearClosed ? "Encerrado" : "Em andamento"}
+          </span>
+          <button
+            className="danger ghost"
+            disabled={
+              pending ||
+              data.schoolYearClosed ||
+              !data.schoolYearAvailable
+            }
+            onClick={closeSchoolYear}
+          >
+            {data.schoolYearClosed ? "Ano encerrado" : "Fechar ano letivo"}
+          </button>
+        </div>
       </div>
       <nav className="tabs" aria-label="Áreas da coordenação">
         {Object.entries(labels).map(([key, label]) => (
@@ -155,6 +215,20 @@ export default function Coordinator({
           O gerenciamento de horários ainda não está ativado no banco. Aplique a
           migração <code>20261207140000_school_schedules.sql</code> pelo SQL
           Editor do Supabase para habilitar esse recurso.
+        </p>
+      )}
+      {!modal && !data.schoolYearAvailable && (
+        <p className="notice error" role="alert">
+          O fechamento do ano letivo ainda não está ativado no banco. Aplique a
+          migração{" "}
+          <code>20261208110000_password_recovery_and_school_year_close.sql</code>.
+        </p>
+      )}
+      {!modal && !data.recoveryRequestsAvailable && (
+        <p className="notice error" role="alert">
+          As solicitações de recuperação ainda não estão ativadas no banco.
+          Aplique a migração{" "}
+          <code>20261208110000_password_recovery_and_school_year_close.sql</code>.
         </p>
       )}
       {tab === "inicio" && (
@@ -200,6 +274,46 @@ export default function Coordinator({
               </button>
             </div>
           </section>
+          {data.recoveryRequestsAvailable && (
+            <section className="card">
+              <div className="section-heading">
+                <div>
+                  <h2>Solicitações de recuperação de acesso</h2>
+                  <p className="muted">
+                    Após orientar o usuário sobre a redefinição, marque a
+                    solicitação como atendida.
+                  </p>
+                </div>
+              </div>
+              {!data.recoveryRequests.length ? (
+                <p className="muted">Não há solicitações pendentes.</p>
+              ) : (
+                <Table headers={["Usuário ou e-mail informado", "Solicitada em", "Ação"]}>
+                  {data.recoveryRequests.map((request) => (
+                    <tr key={request.id}>
+                      <td>{request.identifier}</td>
+                      <td>
+                        {new Intl.DateTimeFormat("pt-BR", {
+                          dateStyle: "short",
+                          timeStyle: "short",
+                          timeZone: "America/Fortaleza",
+                        }).format(new Date(request.requested_at))}
+                      </td>
+                      <td>
+                        <button
+                          className="secondary compact"
+                          disabled={pending}
+                          onClick={() => resolveRecoveryRequest(request.id)}
+                        >
+                          Marcar como atendida
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+              )}
+            </section>
+          )}
         </>
       )}
       {tab !== "inicio" && (
@@ -208,7 +322,9 @@ export default function Coordinator({
             <h2>{labels[tab]}</h2>
             {tab !== "enturmar" && (
               <button
-                disabled={tab === "horarios" && !data.schedulesAvailable}
+                disabled={
+                  tab === "horarios" && !data.schedulesAvailable
+                }
                 onClick={() =>
                   open(
                     tab === "horarios"
@@ -283,7 +399,13 @@ export default function Coordinator({
                               <div className="row-actions">
                                 <button
                                   className="ghost"
-                                  disabled={pending}
+                                  disabled={
+                                    pending ||
+                                    data.closedSchoolYears.includes(
+                                      classes.find((c) => c.id === item.turma_id)
+                                        ?.ano || -1,
+                                    )
+                                  }
                                   onClick={() =>
                                     open({ type: "schedule", record: item })
                                   }
@@ -292,7 +414,13 @@ export default function Coordinator({
                                 </button>
                                 <button
                                   className="danger ghost"
-                                  disabled={pending}
+                                  disabled={
+                                    pending ||
+                                    data.closedSchoolYears.includes(
+                                      classes.find((c) => c.id === item.turma_id)
+                                        ?.ano || -1,
+                                    )
+                                  }
                                   onClick={() =>
                                     run(
                                       () => deleteScheduleAction(item.id),
@@ -340,7 +468,11 @@ export default function Coordinator({
                 >
                   <option value="">Selecione uma turma</option>
                   {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
+                    <option
+                      key={c.id}
+                      value={c.id}
+                      disabled={data.closedSchoolYears.includes(c.ano)}
+                    >
                       {c.nome} · {c.ano} · {c.turno}
                     </option>
                   ))}
@@ -409,7 +541,9 @@ export default function Coordinator({
                     <td>
                       <button
                         className="ghost"
-                        disabled={pending}
+                        disabled={
+                          pending
+                        }
                         onClick={() =>
                           run(
                             () =>
@@ -471,14 +605,20 @@ export default function Coordinator({
                       <div className="row-actions">
                         <button
                           className="ghost"
-                          disabled={pending}
+                          disabled={
+                            pending ||
+                            data.closedSchoolYears.includes(c.ano)
+                          }
                           onClick={() => open({ type: "class", record: c })}
                         >
                           Editar
                         </button>
                         <button
                           className="danger ghost"
-                          disabled={pending}
+                          disabled={
+                            pending ||
+                            data.closedSchoolYears.includes(c.ano)
+                          }
                           onClick={() =>
                             open({ type: "delete", kind: "turma", record: c })
                           }
@@ -518,6 +658,11 @@ export default function Coordinator({
                               pending ||
                               !target ||
                               target === s.turma_id ||
+                              !canEnrollInSchoolYear(
+                                classes.find((c) => c.id === s.turma_id)?.ano,
+                                classes.find((c) => c.id === target)?.ano,
+                                data.closedSchoolYears,
+                              ) ||
                               classes.find((c) => c.id === target)?.segmento !==
                                 s.segmento
                             }
@@ -533,7 +678,13 @@ export default function Coordinator({
                           {s.turma_id && (
                             <button
                               className="ghost danger"
-                              disabled={pending}
+                              disabled={
+                                pending ||
+                                data.closedSchoolYears.includes(
+                                  classes.find((c) => c.id === s.turma_id)?.ano ||
+                                    -1,
+                                )
+                              }
                               onClick={() =>
                                 run(
                                   () => enrollAction(s.id, null),
@@ -597,6 +748,7 @@ export default function Coordinator({
               students={students}
               teachers={teachers}
               classes={classes}
+              closedYears={data.closedSchoolYears}
               pending={pending}
               submit={submitClass}
               close={close}
@@ -604,7 +756,25 @@ export default function Coordinator({
           )}
           {modal.type === "schedule" && (
             <form onSubmit={submitSchedule}>
-              <fieldset disabled={pending} className="plain-fieldset">
+              {scheduleClassLocked && (
+                <p className="notice error" role="alert">
+                  O ano letivo de {data.schoolYear} foi encerrado. Este horário
+                  está disponível somente para consulta.
+                </p>
+              )}
+              {!editableScheduleClasses.length && (
+                <p className="notice error" role="alert">
+                  Não há turmas abertas para receber alterações de horário.
+                </p>
+              )}
+              <fieldset
+                disabled={
+                  pending ||
+                  scheduleClassLocked ||
+                  !editableScheduleClasses.length
+                }
+                className="plain-fieldset"
+              >
                 <div className="form-grid">
                   <label>
                     Turma
@@ -612,14 +782,22 @@ export default function Coordinator({
                       name="turma_id"
                       required
                       defaultValue={
-                        modal.record?.turma_id || classes[0]?.id || ""
+                        modal.record?.turma_id ||
+                        editableScheduleClasses[0]?.id ||
+                        ""
                       }
                     >
                       <option value="" disabled>
                         Selecione uma turma
                       </option>
                       {classes.map((item) => (
-                        <option key={item.id} value={item.id}>
+                        <option
+                          key={item.id}
+                          value={item.id}
+                          disabled={
+                            data.closedSchoolYears.includes(item.ano)
+                          }
+                        >
                           {item.nome} · {item.ano} · {item.turno}
                         </option>
                       ))}
@@ -696,7 +874,14 @@ export default function Coordinator({
                   >
                     Cancelar
                   </button>
-                  <button type="submit" disabled={pending || !classes.length}>
+                  <button
+                    type="submit"
+                    disabled={
+                      pending ||
+                      scheduleClassLocked ||
+                      !editableScheduleClasses.length
+                    }
+                  >
                     {pending ? "Salvando…" : "Salvar horário"}
                   </button>
                 </div>

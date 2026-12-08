@@ -303,6 +303,67 @@ export type Database = {
         };
         Relationships: [];
       };
+      educon_password_recovery_requests: {
+        Row: {
+          handled_at: string | null;
+          handled_by: string | null;
+          id: string;
+          identifier: string;
+          requested_at: string;
+          status: string;
+        };
+        Insert: {
+          handled_at?: string | null;
+          handled_by?: string | null;
+          id?: string;
+          identifier: string;
+          requested_at?: string;
+          status?: string;
+        };
+        Update: {
+          handled_at?: string | null;
+          handled_by?: string | null;
+          id?: string;
+          identifier?: string;
+          requested_at?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "educon_password_recovery_requests_handled_by_fkey";
+            columns: ["handled_by"];
+            isOneToOne: false;
+            referencedRelation: "educon_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      educon_school_years: {
+        Row: {
+          ano: number;
+          fechado_em: string;
+          fechado_por: string;
+        };
+        Insert: {
+          ano: number;
+          fechado_em?: string;
+          fechado_por: string;
+        };
+        Update: {
+          ano?: number;
+          fechado_em?: string;
+          fechado_por?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "educon_school_years_fechado_por_fkey";
+            columns: ["fechado_por"];
+            isOneToOne: false;
+            referencedRelation: "educon_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       educon_schedules: {
         Row: {
           created_at: string;
@@ -476,6 +537,14 @@ export type Database = {
         Returns: string;
       };
       educon_delete_schedule: {
+        Args: { p_id: string };
+        Returns: undefined;
+      };
+      educon_close_school_year: {
+        Args: { p_year: number };
+        Returns: undefined;
+      };
+      educon_resolve_password_recovery_request: {
         Args: { p_id: string };
         Returns: undefined;
       };

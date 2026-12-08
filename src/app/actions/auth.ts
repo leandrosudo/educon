@@ -43,6 +43,25 @@ export async function loginAction(
   }
   redirect(destination);
 }
+export async function recoveryAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const identifier = String(form.get("identifier") || "")
+    .trim()
+    .toLowerCase();
+  if (!identifier || identifier.length > 254)
+    return { error: "Informe seu usuário ou e-mail cadastrado." };
+  try {
+    await accounts({ action: "recovery-request", identifier });
+    return {
+      message:
+        "Solicitação enviada. A coordenação verificará o cadastro e entrará em contato.",
+    };
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+}
 export async function logoutAction() {
   const client = await supabase();
   await client.auth.signOut();

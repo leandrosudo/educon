@@ -6,6 +6,7 @@ import {
   accountInput,
   classInput,
   teacherHasClassInShift,
+  canEnrollInSchoolYear,
   diaryInput,
   grade,
   mean,
@@ -104,6 +105,16 @@ test("disponibilidade do regente considera turno, ano e a própria turma em edi�
     teacherHasClassInShift(classes, id, "Matutino", 2026, "outra-turma"),
     true,
   );
+});
+test("enturmação permite progressão após fechamento e recusa destino fechado ou retrocesso", () => {
+  assert.equal(canEnrollInSchoolYear(2026, 2027, [2026]), true);
+  assert.equal(canEnrollInSchoolYear(2026, 2026, [2026]), false);
+  assert.equal(canEnrollInSchoolYear(2026, 2025, [2026]), false);
+  assert.equal(canEnrollInSchoolYear(2026, 2027, [2026, 2027]), false);
+  assert.equal(canEnrollInSchoolYear(2026, undefined, [2026]), false);
+  assert.equal(canEnrollInSchoolYear(undefined, 2027, [2026]), true);
+  assert.equal(canEnrollInSchoolYear(undefined, 2026, [2026]), false);
+  assert.equal(canEnrollInSchoolYear(2026, 2026, []), true);
 });
 test("notas vazias não são zero; médias exigem N1 e N2 e arredondam", () => {
   assert.equal(grade(""), null);

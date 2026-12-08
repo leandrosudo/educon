@@ -9,6 +9,7 @@ export type GradeModel = Row<"educon_grades">;
 export type ConceptModel = Row<"educon_concepts">;
 export type ScheduleModel = Row<"educon_schedules">;
 export type ForumNoticeModel = Row<"educon_forum_notices">;
+export type PasswordRecoveryRequest = Row<"educon_password_recovery_requests">;
 export type ForumAudience = ForumNoticeModel["publico_alvo"];
 export type DiaryRecord = AttendanceModel | GradeModel | ConceptModel;
 export type ClassStudent = Pick<
@@ -23,7 +24,7 @@ export type Credentials = {
 };
 export type ActionResult<T extends object = Record<never, never>> =
   ({ ok: true; error?: never } & T) | { error: string; ok?: never };
-export type FormState = { error?: string };
+export type FormState = { error?: string; message?: string };
 export type NoticeValue =
   { error: string; message?: never } | { message: string; error?: never };
 export type SearchParams = Promise<

@@ -32,6 +32,7 @@ export default function Teacher({
   records,
   schedules,
   schedulesAvailable,
+  closedSchoolYears,
 }: {
   classes: ClassModel[];
   selected?: ClassModel;
@@ -42,6 +43,7 @@ export default function Teacher({
   records: DiaryRecord[];
   schedules: ScheduleModel[];
   schedulesAvailable: boolean;
+  closedSchoolYears: number[];
 }) {
   const router = useRouter(),
     { run, pending, notice } = useTask();
@@ -138,6 +140,8 @@ export default function Teacher({
     }
   }
   const present = students.filter((s) => draft[s.id]?.status === "P").length;
+  const yearClosed =
+    selected !== undefined && closedSchoolYears.includes(selected.ano);
   return (
     <>
       <div className="page-heading">
@@ -184,6 +188,12 @@ export default function Teacher({
             </button>
           </div>
           <Notice value={notice} />
+          {yearClosed && (
+            <p className="notice error" role="alert">
+              O ano letivo de {selected?.ano} foi encerrado. O diário e as
+              avaliações estão disponíveis somente para consulta.
+            </p>
+          )}
           <section className="card">
             <div className="toolbar">
               <label>
@@ -265,7 +275,10 @@ export default function Teacher({
               </Empty>
             ) : (
               <form onSubmit={save}>
-                <fieldset disabled={pending} className="plain-fieldset">
+                <fieldset
+                  disabled={pending || yearClosed}
+                  className="plain-fieldset"
+                >
                   {kind === "frequencias" && (
                     <Table headers={["Aluno", "Presença", "Observação"]}>
                       {students.map((s) => (

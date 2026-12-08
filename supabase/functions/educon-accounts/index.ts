@@ -114,6 +114,42 @@ Deno.serve(async (request) => {
         primeiro_acesso: profile.primeiro_acesso,
       });
     }
+    if (input.action === "recovery-request") {
+      const identifier = String(input.identifier || "")
+        .trim()
+        .toLowerCase();
+      if (!identifier || identifier.length > 254)
+        return response({ error: "Informe seu usuário ou e-mail cadastrado." }, 400);
+
+      const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+      const recoveryKey = await hash(`recovery:${forwardedFor || identifier}`);
+      const { data: permitted, error: limitError } = await admin.rpc(
+        "educon_login_attempt",
+        { p_key: recoveryKey },
+      );
+      if (limitError || !permitted)
+        return response(
+          { error: "Muitas solicitações. Aguarde 15 minutos e tente novamente." },
+          429,
+        );
+
+      const { data: existing, error: lookupError } = await admin
+        .from("educon_password_recovery_requests")
+        .select("id")
+        .eq("identifier", identifier)
+        .eq("status", "pendente")
+        .maybeSingle();
+      if (lookupError)
+        return response({ error: "Não foi possível registrar a solicitação." }, 500);
+      if (!existing) {
+        const { error } = await admin
+          .from("educon_password_recovery_requests")
+          .insert({ identifier });
+        if (error)
+          return response({ error: "Não foi possível registrar a solicitação." }, 500);
+      }
+      return response({ ok: true });
+    }
     const token = request.headers
       .get("Authorization")
       ?.replace(/^Bearer\s+/i, "");

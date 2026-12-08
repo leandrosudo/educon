@@ -154,6 +154,19 @@ export function teacherHasClassInShift(
       item.ano === year,
   );
 }
+export function canEnrollInSchoolYear(
+  currentYear: number | undefined,
+  targetYear: number | undefined,
+  closedYears: readonly number[],
+) {
+  return (
+    targetYear !== undefined &&
+    !closedYears.includes(targetYear) &&
+    (currentYear === undefined ||
+      !closedYears.includes(currentYear) ||
+      targetYear > currentYear)
+  );
+}
 export function grade(value: unknown) {
   if (value === null || value === "" || value === undefined) return null;
   if (
