@@ -23,7 +23,7 @@ export default function RecoverPassword() {
             <br />
             você a voltar.
           </h1>
-          <p>Solicite apoio para recuperar sua conta do portal.</p>
+          <p>Receba um código por e-mail para recuperar seu acesso.</p>
         </div>
         <small>Colégio Primeiro Sol · João Pessoa, PB</small>
       </div>
@@ -37,7 +37,10 @@ export default function RecoverPassword() {
             </span>
           </Link>
           <h2>Recuperar acesso</h2>
-          <p className="muted">A coordenação poderá ajudar com a redefinição.</p>
+          <p className="muted">
+            Alunos podem redefinir a senha com um código enviado ao contato
+            cadastrado.
+          </p>
           {!configured() ? (
             <p className="notice error">
               A conexão do portal ainda precisa ser configurada. Consulte o

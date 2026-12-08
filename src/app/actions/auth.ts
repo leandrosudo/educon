@@ -1,10 +1,16 @@
 "use server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import type { FormState } from "@/data/models";
+import type { FormState, RecoveryState } from "@/data/models";
 import { supabase, accounts } from "@/services/supabase";
 import { requireProfile } from "@/services/auth";
-import { errorMessage, isRole, HOME, password } from "@/services/domain.ts";
+import {
+  errorMessage,
+  isRole,
+  HOME,
+  password,
+  recoveryConfirmationInput,
+} from "@/services/domain.ts";
 
 export async function loginAction(
   _previous: FormState,
@@ -44,19 +50,43 @@ export async function loginAction(
   redirect(destination);
 }
 export async function recoveryAction(
-  _previous: FormState,
+  _previous: RecoveryState,
   form: FormData,
-): Promise<FormState> {
+): Promise<RecoveryState> {
   const identifier = String(form.get("identifier") || "")
     .trim()
     .toLowerCase();
   if (!identifier || identifier.length > 254)
     return { error: "Informe seu usuário ou e-mail cadastrado." };
   try {
-    await accounts({ action: "recovery-request", identifier });
+    const result = await accounts({ action: "recovery-request", identifier });
     return {
+      identifier,
+      mode: result.mode,
       message:
-        "Solicitação enviada. A coordenação verificará o cadastro e entrará em contato.",
+        result.mode === "code"
+          ? "Se houver um aluno ativo com e-mail cadastrado para esses dados, enviaremos um código. Confira também a caixa de spam."
+          : "O envio automático ainda não está disponível. Sua solicitação foi registrada para a coordenação.",
+    };
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+}
+export async function confirmRecoveryAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  try {
+    const input = recoveryConfirmationInput({
+      identifier: form.get("identifier"),
+      code: form.get("codigo"),
+      password: form.get("senha"),
+    });
+    if (input.password !== form.get("confirmacao"))
+      return { error: "As senhas não conferem." };
+    await accounts({ action: "recovery-confirm", ...input });
+    return {
+      message: "Senha alterada. Entre com sua matrícula e a nova senha.",
     };
   } catch (error) {
     return { error: errorMessage(error) };

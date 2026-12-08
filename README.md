@@ -12,7 +12,7 @@ Portal acadêmico do Colégio Primeiro Sol. Esta branch migra os fluxos implemen
 | Aluno       | Primeiro acesso, troca de senha, boletim numérico ou conceitual, frequência, histórico por turma/ano, impressão e leitura dos avisos destinados a alunos                                                                                                                            |
 | Todos       | Sessão validada no servidor, proteção por perfil, logout, tratamento de erros e telas responsivas                                                                                                                                                                                   |
 
-O detalhamento da paridade está em [docs/migracao.md](docs/migracao.md). A recuperação de acesso registra pedidos para a coordenação, sem envio automático de e-mail nesta configuração. O encerramento do ano letivo bloqueia alterações nos registros acadêmicos do ano encerrado.
+O detalhamento da paridade está em [docs/migracao.md](docs/migracao.md). A recuperação de alunos usa código por e-mail quando o provedor estiver configurado; sem ele, registra pedidos para a coordenação. O encerramento do ano letivo bloqueia alterações nos registros acadêmicos do ano encerrado.
 
 ## Executar
 
@@ -64,7 +64,7 @@ A configuração remota de Auth é independente do arquivo local. O portal não 
 
 - Alunos entram com a matrícula; professores, com `nome.sobrenome`, com sufixo em caso de colisão.
 - As identidades de autenticação usam aliases técnicos `@acesso.educon.invalid`. Os e-mails de alunos são enviados ao contato informado no cadastro, que pode ser compartilhado por irmãos; nunca ao alias técnico.
-- Solicitações de recuperação são registradas para a coordenação sem confirmar se o identificador existe. A redefinição é feita pelo procedimento da escola; marcar o pedido como atendido apenas registra o acompanhamento.
+- Solicitações de recuperação não confirmam publicamente se o identificador existe. Para alunos ativos com contato cadastrado, o serviço configurado envia um código do Supabase Auth. Só a validação desse código permite definir uma nova senha. Sem provedor configurado, o atendimento continua pela coordenação; marcar um pedido como atendido apenas registra o acompanhamento.
 - Senhas temporárias são aleatórias e exibidas uma única vez à coordenação. No cadastro de aluno com e-mail informado, matrícula e senha temporária também são enviadas ao contato quando o serviço de e-mail estiver configurado. A primeira troca exige a senha atual.
 - O login limita tentativas por identificador. Use também os controles de abuso do Supabase na implantação pública.
 
@@ -79,6 +79,10 @@ O envio usa [Resend](https://resend.com/docs/api-reference/emails/send-email) na
 O e-mail do aluno é opcional. Se não houver endereço, configuração ou confirmação do provedor, o cadastro continua válido e a coordenação recebe um aviso para entregar as credenciais manualmente. Uma falha de envio não deve levar a cadastrar o aluno novamente. O status de envio indica aceite pelo provedor; a entrega na caixa de entrada depende do serviço de e-mail.
 
 Os testes usam um provedor simulado e não enviam senhas a endereços reais.
+
+Na recuperação, o aluno informa matrícula ou e-mail e depois preenche código, nova senha e confirmação. Se o contato for compartilhado por mais de um aluno, deve usar a matrícula. O destino vem do cadastro, nunca de um endereço alternativo fornecido na solicitação. Professores e coordenação continuam com atendimento pela escola.
+
+O código é gerado e validado pelo Supabase Auth (`generateLink` com tipo `recovery` e `verifyOtp`). A validade segue a configuração de OTP do projeto e o código é consumido na verificação. Solicitar o código não muda a senha atual; códigos, tokens e senhas não são persistidos em texto nas tabelas do Educon, devolvidos pela API pública de recuperação nem registrados em logs. As tentativas de envio e confirmação são limitadas separadamente por identificador. Após a troca, as sessões são encerradas pelo Auth e o aluno entra com a nova senha.
 
 ## Contas da seed original
 
