@@ -1,7 +1,11 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import type { Database, Role } from "../data/database.ts";
-import type { AccountKind, Credentials } from "../data/models.ts";
+import type {
+  AccountKind,
+  Credentials,
+  EmailDelivery,
+} from "../data/models.ts";
 import { objectInput, isRole } from "./domain.ts";
 import { cookies } from "next/headers";
 export function configured() {
@@ -117,10 +121,28 @@ export async function accounts(
       (result.perfil !== "aluno" && result.perfil !== "professor")
     )
       throw new Error("Resposta de cadastro inválida.");
+    let emailDelivery: EmailDelivery | undefined;
+    if (result.email_delivery && typeof result.email_delivery === "object") {
+      const delivery = objectInput(result.email_delivery);
+      if (
+        delivery.status === "sent" ||
+        delivery.status === "failed" ||
+        delivery.status === "not_configured" ||
+        delivery.status === "no_email"
+      ) {
+        emailDelivery = {
+          status: delivery.status,
+          ...(typeof delivery.recipient === "string"
+            ? { recipient: delivery.recipient }
+            : {}),
+        };
+      }
+    }
     return {
       usuario: result.usuario,
       senha: result.senha,
       perfil: result.perfil,
+      email_delivery: emailDelivery,
     };
   }
   if (body.action === "recovery-request") {

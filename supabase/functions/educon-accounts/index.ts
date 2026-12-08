@@ -1,5 +1,6 @@
 import type { Database } from "../../../src/data/database.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+import { createStudentMailer } from "../_shared/student-email.ts";
 import {
   accountInput,
   objectInput,
@@ -15,6 +16,11 @@ const url = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
+const mailer = createStudentMailer({
+  apiKey: Deno.env.get("RESEND_API_KEY"),
+  from: Deno.env.get("EDUCON_EMAIL_FROM"),
+  portalUrl: Deno.env.get("EDUCON_PORTAL_URL"),
+});
 const response = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -119,9 +125,15 @@ Deno.serve(async (request) => {
         .trim()
         .toLowerCase();
       if (!identifier || identifier.length > 254)
-        return response({ error: "Informe seu usuário ou e-mail cadastrado." }, 400);
+        return response(
+          { error: "Informe seu usuário ou e-mail cadastrado." },
+          400,
+        );
 
-      const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+      const forwardedFor = request.headers
+        .get("x-forwarded-for")
+        ?.split(",")[0]
+        ?.trim();
       const recoveryKey = await hash(`recovery:${forwardedFor || identifier}`);
       const { data: permitted, error: limitError } = await admin.rpc(
         "educon_login_attempt",
@@ -129,7 +141,9 @@ Deno.serve(async (request) => {
       );
       if (limitError || !permitted)
         return response(
-          { error: "Muitas solicitações. Aguarde 15 minutos e tente novamente." },
+          {
+            error: "Muitas solicitações. Aguarde 15 minutos e tente novamente.",
+          },
           429,
         );
 
@@ -140,13 +154,19 @@ Deno.serve(async (request) => {
         .eq("status", "pendente")
         .maybeSingle();
       if (lookupError)
-        return response({ error: "Não foi possível registrar a solicitação." }, 500);
+        return response(
+          { error: "Não foi possível registrar a solicitação." },
+          500,
+        );
       if (!existing) {
         const { error } = await admin
           .from("educon_password_recovery_requests")
           .insert({ identifier });
         if (error)
-          return response({ error: "Não foi possível registrar a solicitação." }, 500);
+          return response(
+            { error: "Não foi possível registrar a solicitação." },
+            500,
+          );
       }
       return response({ ok: true });
     }
@@ -275,10 +295,19 @@ Deno.serve(async (request) => {
           );
         failure(result.error);
       }
+      // A conta já foi criada. Falhas de entrega não desfazem o cadastro.
+      const emailDelivery =
+        input.kind === "aluno"
+          ? await mailer.sendCredentials(
+              { name: clean.nome, email: clean.email, username },
+              temporary,
+            )
+          : undefined;
       return response({
         usuario: username,
         senha: temporary,
         perfil: input.kind,
+        ...(emailDelivery ? { email_delivery: emailDelivery } : {}),
       });
     }
     const id = uuid(input.id);

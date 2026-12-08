@@ -63,10 +63,22 @@ A configuração remota de Auth é independente do arquivo local. O portal não 
 `verify_jwt = false` permite receber o login ainda sem sessão. As demais operações validam o bearer token com `auth.getUser()` e verificam o perfil atual no banco. Criação de alunos/professores e mudanças de situação exigem coordenação ativa e primeiro acesso concluído. A chave de serviço fica apenas no ambiente da Edge Function.
 
 - Alunos entram com a matrícula; professores, com `nome.sobrenome`, com sufixo em caso de colisão.
-- As identidades de autenticação usam aliases técnicos `@acesso.educon.invalid`. O e-mail informado no cadastro é um contato, podendo ser compartilhado por irmãos; não recebe mensagens automáticas.
+- As identidades de autenticação usam aliases técnicos `@acesso.educon.invalid`. Os e-mails de alunos são enviados ao contato informado no cadastro, que pode ser compartilhado por irmãos; nunca ao alias técnico.
 - Solicitações de recuperação são registradas para a coordenação sem confirmar se o identificador existe. A redefinição é feita pelo procedimento da escola; marcar o pedido como atendido apenas registra o acompanhamento.
-- Senhas temporárias são aleatórias e exibidas uma única vez à coordenação. A primeira troca exige a senha atual.
+- Senhas temporárias são aleatórias e exibidas uma única vez à coordenação. No cadastro de aluno com e-mail informado, matrícula e senha temporária também são enviadas ao contato quando o serviço de e-mail estiver configurado. A primeira troca exige a senha atual.
 - O login limita tentativas por identificador. Use também os controles de abuso do Supabase na implantação pública.
+
+## Envio de e-mail aos alunos
+
+O envio usa [Resend](https://resend.com/docs/api-reference/emails/send-email) na Edge Function `educon-accounts`. Para ativar:
+
+1. Crie uma conta no Resend e [verifique um domínio remetente](https://resend.com/docs/dashboard/domains/introduction) com os registros DNS solicitados. O remetente de teste do Resend tem restrições e não atende ao envio geral para alunos.
+2. Crie uma chave de envio e configure nos **Secrets das Edge Functions** do Supabase: `RESEND_API_KEY`, `EDUCON_EMAIL_FROM` (por exemplo, `Educon <acesso@seu-dominio.com.br>`) e, opcionalmente, `EDUCON_PORTAL_URL` com a URL HTTPS do portal. O modelo está em `supabase/functions/.env.example`. Nunca envie a chave ao navegador nem a publique no Git.
+3. Publique a versão atualizada de `educon-accounts`, incluindo os arquivos de `supabase/functions/_shared` e suas dependências locais.
+
+O e-mail do aluno é opcional. Se não houver endereço, configuração ou confirmação do provedor, o cadastro continua válido e a coordenação recebe um aviso para entregar as credenciais manualmente. Uma falha de envio não deve levar a cadastrar o aluno novamente. O status de envio indica aceite pelo provedor; a entrega na caixa de entrada depende do serviço de e-mail.
+
+Os testes usam um provedor simulado e não enviam senhas a endereços reais.
 
 ## Contas da seed original
 

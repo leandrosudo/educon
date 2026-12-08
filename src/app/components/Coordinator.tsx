@@ -84,9 +84,9 @@ export default function Coordinator({
     modal?.type === "schedule" &&
     Boolean(
       modal.record &&
-        data.closedSchoolYears.includes(
-          classes.find((item) => item.id === modal.record?.turma_id)?.ano || -1,
-        ),
+      data.closedSchoolYears.includes(
+        classes.find((item) => item.id === modal.record?.turma_id)?.ano || -1,
+      ),
     );
   const className = (id: string | null) => {
     const c = classes.find((c) => c.id === id);
@@ -181,16 +181,16 @@ export default function Coordinator({
           <p className="muted">Organize a escola e acompanhe cada etapa.</p>
         </div>
         <div className="school-year-control">
-          <span className={`badge ${data.schoolYearClosed ? "green" : "amber"}`}>
+          <span
+            className={`badge ${data.schoolYearClosed ? "green" : "amber"}`}
+          >
             Ano {data.schoolYear} ·{" "}
             {data.schoolYearClosed ? "Encerrado" : "Em andamento"}
           </span>
           <button
             className="danger ghost"
             disabled={
-              pending ||
-              data.schoolYearClosed ||
-              !data.schoolYearAvailable
+              pending || data.schoolYearClosed || !data.schoolYearAvailable
             }
             onClick={closeSchoolYear}
           >
@@ -221,14 +221,20 @@ export default function Coordinator({
         <p className="notice error" role="alert">
           O fechamento do ano letivo ainda não está ativado no banco. Aplique a
           migração{" "}
-          <code>20261208110000_password_recovery_and_school_year_close.sql</code>.
+          <code>
+            20261208110000_password_recovery_and_school_year_close.sql
+          </code>
+          .
         </p>
       )}
       {!modal && !data.recoveryRequestsAvailable && (
         <p className="notice error" role="alert">
           As solicitações de recuperação ainda não estão ativadas no banco.
           Aplique a migração{" "}
-          <code>20261208110000_password_recovery_and_school_year_close.sql</code>.
+          <code>
+            20261208110000_password_recovery_and_school_year_close.sql
+          </code>
+          .
         </p>
       )}
       {tab === "inicio" && (
@@ -288,7 +294,13 @@ export default function Coordinator({
               {!data.recoveryRequests.length ? (
                 <p className="muted">Não há solicitações pendentes.</p>
               ) : (
-                <Table headers={["Usuário ou e-mail informado", "Solicitada em", "Ação"]}>
+                <Table
+                  headers={[
+                    "Usuário ou e-mail informado",
+                    "Solicitada em",
+                    "Ação",
+                  ]}
+                >
                   {data.recoveryRequests.map((request) => (
                     <tr key={request.id}>
                       <td>{request.identifier}</td>
@@ -322,9 +334,7 @@ export default function Coordinator({
             <h2>{labels[tab]}</h2>
             {tab !== "enturmar" && (
               <button
-                disabled={
-                  tab === "horarios" && !data.schedulesAvailable
-                }
+                disabled={tab === "horarios" && !data.schedulesAvailable}
                 onClick={() =>
                   open(
                     tab === "horarios"
@@ -402,8 +412,9 @@ export default function Coordinator({
                                   disabled={
                                     pending ||
                                     data.closedSchoolYears.includes(
-                                      classes.find((c) => c.id === item.turma_id)
-                                        ?.ano || -1,
+                                      classes.find(
+                                        (c) => c.id === item.turma_id,
+                                      )?.ano || -1,
                                     )
                                   }
                                   onClick={() =>
@@ -417,8 +428,9 @@ export default function Coordinator({
                                   disabled={
                                     pending ||
                                     data.closedSchoolYears.includes(
-                                      classes.find((c) => c.id === item.turma_id)
-                                        ?.ano || -1,
+                                      classes.find(
+                                        (c) => c.id === item.turma_id,
+                                      )?.ano || -1,
                                     )
                                   }
                                   onClick={() =>
@@ -541,9 +553,7 @@ export default function Coordinator({
                     <td>
                       <button
                         className="ghost"
-                        disabled={
-                          pending
-                        }
+                        disabled={pending}
                         onClick={() =>
                           run(
                             () =>
@@ -606,8 +616,7 @@ export default function Coordinator({
                         <button
                           className="ghost"
                           disabled={
-                            pending ||
-                            data.closedSchoolYears.includes(c.ano)
+                            pending || data.closedSchoolYears.includes(c.ano)
                           }
                           onClick={() => open({ type: "class", record: c })}
                         >
@@ -616,8 +625,7 @@ export default function Coordinator({
                         <button
                           className="danger ghost"
                           disabled={
-                            pending ||
-                            data.closedSchoolYears.includes(c.ano)
+                            pending || data.closedSchoolYears.includes(c.ano)
                           }
                           onClick={() =>
                             open({ type: "delete", kind: "turma", record: c })
@@ -681,8 +689,8 @@ export default function Coordinator({
                               disabled={
                                 pending ||
                                 data.closedSchoolYears.includes(
-                                  classes.find((c) => c.id === s.turma_id)?.ano ||
-                                    -1,
+                                  classes.find((c) => c.id === s.turma_id)
+                                    ?.ano || -1,
                                 )
                               }
                               onClick={() =>
@@ -794,9 +802,7 @@ export default function Coordinator({
                         <option
                           key={item.id}
                           value={item.id}
-                          disabled={
-                            data.closedSchoolYears.includes(item.ano)
-                          }
+                          disabled={data.closedSchoolYears.includes(item.ano)}
                         >
                           {item.nome} · {item.ano} · {item.turno}
                         </option>
@@ -922,6 +928,20 @@ export default function Coordinator({
       )}
       {credentials && (
         <Modal title="Cadastro realizado" close={() => setCredentials(null)}>
+          {credentials.email_delivery && (
+            <p
+              role="status"
+              className={`notice ${credentials.email_delivery.status === "sent" ? "success" : ""}`}
+            >
+              {credentials.email_delivery.status === "sent"
+                ? `Matrícula e senha temporária enviadas para ${credentials.email_delivery.recipient}.`
+                : credentials.email_delivery.status === "no_email"
+                  ? "O aluno foi cadastrado sem e-mail. Entregue os dados de acesso ao responsável."
+                  : credentials.email_delivery.status === "not_configured"
+                    ? "Cadastro salvo. O envio de e-mail ainda não está configurado. Entregue os dados de acesso ao responsável."
+                    : "Cadastro salvo, mas não foi possível confirmar o envio do e-mail. Entregue os dados abaixo ao responsável; não é necessário cadastrar novamente."}
+            </p>
+          )}
           <p>
             Entregue os dados abaixo ao {credentials.perfil}. A senha temporária
             será exibida apenas agora.

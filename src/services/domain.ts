@@ -89,10 +89,15 @@ export function accountInput(kind: unknown, input: unknown) {
     throw new Error("Tipo de cadastro inválido.");
   const clean = {
     nome: text(data.nome, "Nome", 3, 120),
-    email: text(data.email, "E-mail", 5, 254).toLowerCase(),
+    email: text(
+      data.email ?? "",
+      "E-mail",
+      kind === "aluno" ? 0 : 5,
+      254,
+    ).toLowerCase(),
     telefone: digits(data.telefone),
   };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.email))
+  if (clean.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.email))
     throw new Error("E-mail inválido.");
   if (![10, 11].includes(clean.telefone.length))
     throw new Error("Telefone inválido. Informe DDD e número.");
