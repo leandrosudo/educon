@@ -28,14 +28,10 @@ export function AccountForm({
           maxLength={120}
         />
         <Field
-          label={
-            kind === "aluno"
-              ? "E-mail do aluno ou responsável (opcional)"
-              : "E-mail de contato"
-          }
+          label="E-mail de contato"
           name="email"
           type="email"
-          required={kind === "professor"}
+          required
           maxLength={254}
         />
         <Field
@@ -80,8 +76,6 @@ export function AccountForm({
       <p className="muted small">
         O usuário e a senha temporária serão exibidos após o cadastro. A troca
         de senha será obrigatória no primeiro acesso.
-        {kind === "aluno" &&
-          " Se houver e-mail informado, também tentaremos enviar os dados de acesso para esse endereço."}
       </p>
       <div className="modal-footer">
         <button

@@ -17,15 +17,10 @@ export type ClassStudent = Pick<
   "id" | "nome" | "matricula" | "turma_id"
 >;
 export type AccountKind = Exclude<Role, "coordenacao">;
-export type EmailDelivery = {
-  status: "sent" | "failed" | "not_configured" | "no_email";
-  recipient?: string;
-};
 export type Credentials = {
   usuario: string;
   senha: string;
   perfil: AccountKind;
-  email_delivery?: EmailDelivery;
 };
 export type ActionResult<T extends object = Record<never, never>> =
   ({ ok: true; error?: never } & T) | { error: string; ok?: never };
