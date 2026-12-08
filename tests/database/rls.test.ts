@@ -825,6 +825,73 @@ test("alunos avançam para um ano aberto após fechamento sem alterar o históri
     "Em Desenvolvimento",
   );
 });
+test("professor consulta anos encerrados sem ganhar permissão para modificá-los", async () => {
+  const year = Number(
+    (
+      await q(
+        "select extract(year from now() at time zone 'America/Fortaleza')::integer as ano",
+      )
+    ).rows[0].ano,
+  );
+  await login("coord");
+  await q("update public.educon_classes set ano=$1", [year]);
+  await q("select public.educon_close_school_year($1)", [year]);
+  await login("prof");
+  assert.deepEqual(
+    (await q("select ano from public.educon_school_years")).rows,
+    [{ ano: year }],
+  );
+  await rejected(
+    "select public.educon_close_school_year($1)",
+    [year],
+    /Acesso restrito à coordenação/,
+  );
+  await rejected("update public.educon_school_years set fechado_em=now()", [], {
+    code: "42501",
+  });
+  await rejected("delete from public.educon_school_years", [], {
+    code: "42501",
+  });
+  await rejected(
+    "insert into public.educon_school_years(ano,fechado_por) values($1,$2)",
+    [year + 1, ids.prof],
+    { code: "42501" },
+  );
+  await rejected(
+    "select public.educon_save_diary($1,'notas',null,1,$2)",
+    [c1, JSON.stringify([note()])],
+    /está encerrado/,
+  );
+
+  await login("student");
+  assert.deepEqual(
+    (await q("select ano from public.educon_school_years")).rows,
+    [],
+  );
+  await login("", "anon");
+  await rejected("select ano from public.educon_school_years", [], {
+    code: "42501",
+  });
+  await login("coord", "service_role");
+  await q("update public.educon_profiles set ativo=false where id=$1", [
+    ids.prof,
+  ]);
+  await login("prof");
+  assert.deepEqual(
+    (await q("select ano from public.educon_school_years")).rows,
+    [],
+  );
+  await login("coord", "service_role");
+  await q(
+    "update public.educon_profiles set ativo=true, primeiro_acesso=true where id=$1",
+    [ids.prof],
+  );
+  await login("prof");
+  assert.deepEqual(
+    (await q("select ano from public.educon_school_years")).rows,
+    [],
+  );
+});
 test("solicitações de recuperação são privadas e só a coordenação as conclui", async () => {
   await db.exec("reset role; set role service_role");
   const { rows } = await q(

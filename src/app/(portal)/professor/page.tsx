@@ -43,7 +43,7 @@ export default async function TeacherPage({
   const schoolYearResult = await allRowsOptional(() =>
     client
       .from("educon_school_years")
-      .select("ano,fechado_em,fechado_por")
+      .select("ano")
       .order("ano", { ascending: false }),
   );
   let students: ClassStudent[] = [];
