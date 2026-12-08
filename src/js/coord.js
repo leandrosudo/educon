@@ -1,7 +1,7 @@
 import { monitorarSessao, protegerRota } from './config/session.js';
 import { ativarLogout } from './services/logout.js';
 import { criarModalAluno, criarModalProfessor, criarModalTurma } from './components/modalCadastro.js';
-import { alunoCompativelComTurma, alterarStatusProfessor, enturmarAluno, excluirAluno, excluirTurma, formatarCpf, formatarTelefone, listarAlunos, listarProfessores, listarTurmas } from './services/cadastrosService.js';
+import { alunoCompativelComTurma, alterarStatusProfessor, enturmarAluno, excluirAluno, excluirTurma, fecharAnoLetivo, formatarCpf, formatarTelefone, listarAlunos, listarProfessores, listarTurmas, obterAnoLetivo } from './services/cadastrosService.js';
 import { inicializarSeedData } from './services/storageService.js';
 
 protegerRota(['coordenador']);
@@ -16,6 +16,18 @@ document.addEventListener('DOMContentLoaded', () => {
     renderizarProfessores();
     renderizarEnturmacao();
   };
+  aplicarEstadoAnoLetivo();
+  document.querySelector('#btn-fechar-ano-letivo')?.addEventListener('click', () => {
+    const ano = new Date().getFullYear();
+    if (!window.confirm(`Encerrar o ano letivo de ${ano}? Esta ação consolidará os resultados e bloqueará novas alterações.`)) return;
+    try {
+      fecharAnoLetivo(ano);
+      aplicarEstadoAnoLetivo();
+      window.alert(`Ano letivo de ${ano} encerrado com sucesso.`);
+    } catch (erro) {
+      window.alert(erro.message);
+    }
+  });
   document.querySelector('#btn-logout') && ativarLogout(document.querySelector('#btn-logout'));
   document.querySelector('#btn-cadastrar-aluno')?.addEventListener('click', () => criarModalAluno(atualizarTela));
   document.querySelector('#btn-criar-turma')?.addEventListener('click', () => criarModalTurma(atualizarTela));
@@ -63,6 +75,40 @@ function atualizarContadores() {
   const turmas = listarTurmas();
   document.querySelector('.stat_value_alunos').textContent = `${alunos.length} aluno${alunos.length === 1 ? '' : 's'}`;
   document.querySelector('#stat-turmas').textContent = `${turmas.length} turma${turmas.length === 1 ? '' : 's'}`;
+}
+
+function aplicarEstadoAnoLetivo() {
+  const estado = obterAnoLetivo();
+  const encerrado = estado?.status === 'encerrado';
+  const ano = estado?.ano || new Date().getFullYear();
+  const status = document.querySelector('#status-ano-letivo');
+  const nota = document.querySelector('#nota-ano-letivo');
+  const botao = document.querySelector('#btn-fechar-ano-letivo');
+
+  if (status) status.textContent = encerrado ? `${ano} · Encerrado` : `${ano} · Em curso`;
+  if (nota) nota.innerHTML = `<span class="stat_dot" aria-hidden="true"></span>${encerrado ? 'Resultados consolidados' : '3º bimestre em andamento'}`;
+  if (botao) {
+    botao.disabled = encerrado;
+    botao.innerHTML = encerrado
+      ? '<i class="bi bi-check-circle"></i><span>Ano letivo encerrado</span>'
+      : '<i class="bi bi-lock"></i><span>Fechar Ano Letivo</span>';
+  }
+
+  bloquearAlteracoesAnoLetivo(encerrado);
+
+  if (encerrado && !window.__educonBloqueioAnoLetivo) {
+    window.__educonBloqueioAnoLetivo = new MutationObserver(() => bloquearAlteracoesAnoLetivo(true));
+    window.__educonBloqueioAnoLetivo.observe(document.querySelector('.layout') || document.body, {
+      childList: true,
+      subtree: true
+    });
+  }
+}
+
+function bloquearAlteracoesAnoLetivo(encerrado) {
+  document.querySelectorAll('#btn-cadastrar-aluno, #btn-criar-turma, #btn-novo-professor, .btn-sm, .btn-icon').forEach((controle) => {
+    controle.disabled = encerrado;
+  });
 }
 
 function criarCelula(conteudo) {

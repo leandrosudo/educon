@@ -1,8 +1,26 @@
 // src/js/services/cadastrosService.js
 import {
   obterDados, salvarDados, CHAVE_ALUNOS, CHAVE_PROFESSORES,
-  CHAVE_TURMAS, CHAVE_USUARIOS
+  CHAVE_TURMAS, CHAVE_USUARIOS, CHAVE_ANO_LETIVO
 } from './storageService.js';
+
+export function obterAnoLetivo() {
+  return obterDados(CHAVE_ANO_LETIVO);
+}
+
+export function fecharAnoLetivo(ano = new Date().getFullYear()) {
+  const estadoAtual = obterAnoLetivo();
+  if (estadoAtual?.status === 'encerrado' && estadoAtual.ano === ano) {
+    throw new Error('O ano letivo já está encerrado.');
+  }
+  const estado = {
+    ano,
+    status: 'encerrado',
+    fechadoEm: new Date().toISOString()
+  };
+  salvarDados(CHAVE_ANO_LETIVO, estado);
+  return estado;
+}
 
 export const TURMAS_POR_SEGMENTO = {
   'Educação Infantil': ['Infantil 1', 'Infantil 2', 'Infantil 3', 'Alfabetização'],

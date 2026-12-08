@@ -210,6 +210,22 @@ button {
   line-height: 1;
 }
 
+.close-year:disabled,
+.close-year:disabled:hover {
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.25);
+  cursor: not-allowed;
+}
+
+.btn:disabled,
+.btn-sm:disabled,
+.btn-icon:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
 .logout {
   display: flex;
   align-items: center;

@@ -2,6 +2,7 @@ const CHAVE_USUARIOS = 'educon_usuarios';
 const CHAVE_ALUNOS = 'educon_alunos';
 const CHAVE_TURMAS = 'educon_turmas';
 const CHAVE_PROFESSORES = 'educon_professores';
+const CHAVE_ANO_LETIVO = 'educon_ano_letivo';
 
 
 export function inicializarSeedData() {
@@ -79,4 +80,4 @@ export function salvarDados(chave, dados) {
   localStorage.setItem(chave, JSON.stringify(dados));
 }
 
-export { CHAVE_USUARIOS, CHAVE_ALUNOS, CHAVE_TURMAS, CHAVE_PROFESSORES };
+export { CHAVE_USUARIOS, CHAVE_ALUNOS, CHAVE_TURMAS, CHAVE_PROFESSORES, CHAVE_ANO_LETIVO };

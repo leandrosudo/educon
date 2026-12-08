@@ -59,7 +59,7 @@
               <p class="field_message" role="alert"></p>
             </div>
 
-            <a class="forgot" href="#">Esqueceu a senha?</a>
+            <button id="btn-esqueci-senha" class="forgot" type="button">Esqueceu a senha?</button>
 
             <button class="btn" type="submit">
               Acessar o Sistema
@@ -78,6 +78,32 @@
     <footer class="page-footer">
       <p>© 2026 EDUCON · Plataforma de gestão acadêmica</p>
     </footer>
+    <dialog id="modal-recuperar-senha" class="senha-dialog" aria-labelledby="recuperar-senha-titulo">
+      <form id="form-recuperar-senha" class="senha-dialog_form">
+        <header class="senha-dialog_header">
+          <div>
+            <p class="senha-dialog_eyebrow">Recuperação de acesso</p>
+            <h2 id="recuperar-senha-titulo">Esqueci minha senha</h2>
+          </div>
+          <button id="btn-fechar-recuperar-senha" class="senha-dialog_close" type="button" aria-label="Fechar">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </header>
+        <p class="senha-dialog_texto">Informe seu usuário ou e-mail cadastrado para solicitar a redefinição da senha.</p>
+        <div class="field">
+          <label class="field_label" for="recuperar-identificador">Usuário ou e-mail</label>
+          <div class="field_control">
+            <i class="bi bi-person-badge field_icon"></i>
+            <input class="field_input" id="recuperar-identificador" name="identificador" type="text" autocomplete="username" placeholder="Ex.: 2026001 ou nome@escola.com" />
+          </div>
+        </div>
+        <p id="recuperar-senha-mensagem" class="senha-dialog_mensagem" role="status"></p>
+        <div class="senha-dialog_actions">
+          <button id="btn-cancelar-recuperar-senha" class="senha-dialog_cancelar" type="button">Cancelar</button>
+          <button class="senha-dialog_enviar" type="submit">Solicitar redefinição</button>
+        </div>
+      </form>
+    </dialog>
     <script type="module" src="/src/js/login.js"></script>
   </body>
 </html>
