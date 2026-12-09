@@ -297,14 +297,18 @@ export default function Student({
                 <p className="notice error" role="alert">
                   A visualização de horários ainda não está ativada no banco. A
                   coordenação precisa aplicar a migração{" "}
-                  <code>20261207140000_school_schedules.sql</code>.
+                  <code>20261207140000_school_schedules.sql</code> e depois{" "}
+                  <code>20261209100000_fixed_school_schedule_periods.sql</code>.
                 </p>
-              ) : schedules.length ? (
-                <ScheduleGrid schedules={schedules} />
               ) : (
-                <Empty>
-                  A coordenação ainda não publicou o horário desta turma.
-                </Empty>
+                <>
+                  {!schedules.length && (
+                    <p className="muted">
+                      A coordenação ainda não publicou aulas para esta turma.
+                    </p>
+                  )}
+                  <ScheduleGrid schedules={schedules} shift={selected.turno} />
+                </>
               )}
             </section>
           )}

@@ -8,6 +8,7 @@ import {
   classInput,
   accountInput,
   uuid,
+  objectInput,
   scheduleInput,
 } from "@/services/domain.ts";
 
@@ -67,7 +68,16 @@ export async function enrollAction(
 export async function saveScheduleAction(input: unknown): Promise<ActionResult> {
   const { client } = await requireProfile(["coordenacao"]);
   try {
-    const data = scheduleInput(input);
+    const raw = objectInput(input);
+    const classId = uuid(raw.turma_id);
+    const { data: classRecord, error: classError } = await client
+      .from("educon_classes")
+      .select("turno")
+      .eq("id", classId)
+      .maybeSingle();
+    databaseError(classError);
+    if (!classRecord) throw new Error("Turma não encontrada.");
+    const data = scheduleInput(raw, classRecord.turno);
     const { error } = await client.rpc("educon_save_schedule", { p_data: data });
     databaseError(error);
     revalidatePath("/coordenador");

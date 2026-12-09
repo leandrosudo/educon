@@ -27,6 +27,7 @@ import {
 import {
   SEGMENTS,
   SUBJECTS,
+  SCHEDULE_PERIODS,
   matches,
   canEnrollInSchoolYear,
 } from "@/services/domain.ts";
@@ -74,7 +75,9 @@ export default function Coordinator({
   const [search, setSearch] = useState(""),
     [modal, setModal] = useState<CoordinatorModal | null>(null),
     [credentials, setCredentials] = useState<Credentials | null>(null),
-    [target, setTarget] = useState("");
+    [target, setTarget] = useState(""),
+    [scheduleClassId, setScheduleClassId] = useState(""),
+    [schedulePeriod, setSchedulePeriod] = useState("");
   const { students, teachers, classes, schedules } = data;
   const { run, pending, notice, setNotice } = useTask();
   const editableScheduleClasses = classes.filter(
@@ -88,12 +91,55 @@ export default function Coordinator({
           classes.find((item) => item.id === modal.record?.turma_id)?.ano || -1,
         ),
     );
+  const scheduleShift =
+    classes.find((item) => item.id === scheduleClassId)?.turno || "Matutino";
+  const scheduleRecord = modal?.type === "schedule" ? modal.record : undefined;
+  const scheduleRecordShift = scheduleRecord
+    ? classes.find((item) => item.id === scheduleRecord.turma_id)?.turno
+    : undefined;
+  const scheduleRecordOutsidePeriods = Boolean(
+    scheduleRecord &&
+    scheduleRecordShift &&
+    !SCHEDULE_PERIODS[scheduleRecordShift].some(
+      (period) =>
+        period.inicio === scheduleRecord.inicio.slice(0, 5) &&
+        period.fim === scheduleRecord.fim.slice(0, 5),
+    ),
+  );
+  const scheduleGroups = classes
+    .map((classItem) => ({
+      classItem,
+      entries: schedules.filter((item) => item.turma_id === classItem.id),
+    }))
+    .filter(({ classItem, entries }) =>
+      matches(
+        search,
+        classItem.nome,
+        classItem.ano,
+        ...entries.flatMap((item) => [item.disciplina, item.sala]),
+      ),
+    );
   const className = (id: string | null) => {
     const c = classes.find((c) => c.id === id);
     return c ? `${c.nome} · ${c.ano}` : "Não enturmado";
   };
   const open = (value: CoordinatorModal) => {
     setNotice(null);
+    if (value.type === "schedule") {
+      const classId =
+        value.record?.turma_id || editableScheduleClasses[0]?.id || "";
+      const shift = classes.find((item) => item.id === classId)?.turno;
+      const period =
+        value.record && shift
+          ? SCHEDULE_PERIODS[shift].find(
+              (item) =>
+                item.inicio === value.record?.inicio.slice(0, 5) &&
+                item.fim === value.record?.fim.slice(0, 5),
+            )
+          : undefined;
+      setScheduleClassId(classId);
+      setSchedulePeriod(period ? `${period.inicio}-${period.fim}` : "");
+    }
     setModal(value);
   };
   const close = () => {
@@ -148,14 +194,12 @@ export default function Coordinator({
   async function submitSchedule(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (modal?.type !== "schedule") return;
+    const form = new FormData(event.currentTarget);
     const result = await run(
       () =>
         saveScheduleAction({
-          ...Object.fromEntries(new FormData(event.currentTarget)),
+          ...Object.fromEntries(form),
           id: modal.record?.id,
-          dia_semana: Number(
-            new FormData(event.currentTarget).get("dia_semana"),
-          ),
         }),
       "Horário salvo com sucesso.",
     );
@@ -214,7 +258,8 @@ export default function Coordinator({
         <p className="notice error" role="alert">
           O gerenciamento de horários ainda não está ativado no banco. Aplique a
           migração <code>20261207140000_school_schedules.sql</code> pelo SQL
-          Editor do Supabase para habilitar esse recurso.
+          Editor do Supabase. Depois, aplique também a migração{" "}
+          <code>20261209100000_fixed_school_schedule_periods.sql</code>.
         </p>
       )}
       {!modal && !data.schoolYearAvailable && (
@@ -359,104 +404,76 @@ export default function Coordinator({
             </label>
             {tab === "horarios" && (
               <>
-                {schedules.length ? (
-                  classes
-                    .map((classItem) => ({
-                      classItem,
-                      entries: schedules.filter(
-                        (item) => item.turma_id === classItem.id,
-                      ),
-                    }))
-                    .filter(
-                      ({ classItem, entries }) =>
-                        entries.length > 0 &&
-                        matches(
-                          search,
-                          classItem.nome,
-                          classItem.ano,
-                          ...entries.flatMap((item) => [
-                            item.disciplina,
-                            item.sala,
-                          ]),
-                        ),
-                    )
-                    .map(({ classItem, entries }) => (
-                      <section className="schedule-group" key={classItem.id}>
-                        <div className="section-heading">
-                          <div>
-                            <h3>{classItem.nome}</h3>
-                            <p className="muted small">
-                              Ano letivo {classItem.ano} · {classItem.turno}
-                            </p>
+                {!schedules.length && classes.length > 0 && (
+                  <p className="muted">
+                    Nenhum horário cadastrado. As grades abaixo já mostram os
+                    períodos disponíveis.
+                  </p>
+                )}
+                {scheduleGroups.map(({ classItem, entries }) => (
+                  <section className="schedule-group" key={classItem.id}>
+                    <div className="section-heading">
+                      <div>
+                        <h3>{classItem.nome}</h3>
+                        <p className="muted small">
+                          Ano letivo {classItem.ano} · {classItem.turno}
+                        </p>
+                      </div>
+                    </div>
+                    <ScheduleGrid
+                      schedules={entries}
+                      shift={classItem.turno}
+                      renderEntry={(item) => (
+                        <>
+                          <strong>{item.disciplina}</strong>
+                          {item.sala && <small>{item.sala}</small>}
+                          <div className="row-actions">
+                            <button
+                              className="ghost"
+                              disabled={
+                                pending ||
+                                data.closedSchoolYears.includes(
+                                  classes.find((c) => c.id === item.turma_id)
+                                    ?.ano || -1,
+                                )
+                              }
+                              onClick={() =>
+                                open({ type: "schedule", record: item })
+                              }
+                            >
+                              Editar
+                            </button>
+                            <button
+                              className="danger ghost"
+                              disabled={
+                                pending ||
+                                data.closedSchoolYears.includes(
+                                  classes.find((c) => c.id === item.turma_id)
+                                    ?.ano || -1,
+                                )
+                              }
+                              onClick={() =>
+                                run(
+                                  () => deleteScheduleAction(item.id),
+                                  "Horário excluído.",
+                                )
+                              }
+                            >
+                              Excluir
+                            </button>
                           </div>
-                        </div>
-                        <ScheduleGrid
-                          schedules={entries}
-                          renderEntry={(item) => (
-                            <>
-                              <strong>{item.disciplina}</strong>
-                              {item.sala && <small>{item.sala}</small>}
-                              <div className="row-actions">
-                                <button
-                                  className="ghost"
-                                  disabled={
-                                    pending ||
-                                    data.closedSchoolYears.includes(
-                                      classes.find((c) => c.id === item.turma_id)
-                                        ?.ano || -1,
-                                    )
-                                  }
-                                  onClick={() =>
-                                    open({ type: "schedule", record: item })
-                                  }
-                                >
-                                  Editar
-                                </button>
-                                <button
-                                  className="danger ghost"
-                                  disabled={
-                                    pending ||
-                                    data.closedSchoolYears.includes(
-                                      classes.find((c) => c.id === item.turma_id)
-                                        ?.ano || -1,
-                                    )
-                                  }
-                                  onClick={() =>
-                                    run(
-                                      () => deleteScheduleAction(item.id),
-                                      "Horário excluído.",
-                                    )
-                                  }
-                                >
-                                  Excluir
-                                </button>
-                              </div>
-                            </>
-                          )}
-                        />
-                      </section>
-                    ))
-                ) : (
+                        </>
+                      )}
+                    />
+                  </section>
+                ))}
+                {!scheduleGroups.length && (
                   <Empty>
-                    Nenhum horário cadastrado. Comece pelo botão acima.
+                    {classes.length
+                      ? "Nenhuma turma encontrada para essa busca."
+                      : "Cadastre uma turma para montar o horário."}
                   </Empty>
                 )}
-                {schedules.length > 0 &&
-                  !classes.some((classItem) =>
-                    schedules.some(
-                      (item) =>
-                        item.turma_id === classItem.id &&
-                        matches(
-                          search,
-                          classItem.nome,
-                          classItem.ano,
-                          item.disciplina,
-                          item.sala,
-                        ),
-                    ),
-                  ) && (
-                    <Empty>Nenhum horário encontrado para essa busca.</Empty>
-                  )}
               </>
             )}
             {tab === "enturmar" && (
@@ -767,6 +784,12 @@ export default function Coordinator({
                   Não há turmas abertas para receber alterações de horário.
                 </p>
               )}
+              {scheduleRecordOutsidePeriods && (
+                <p className="notice" role="status">
+                  Este horário antigo está fora dos períodos definidos.
+                  Selecione um novo período para atualizá-lo.
+                </p>
+              )}
               <fieldset
                 disabled={
                   pending ||
@@ -781,11 +804,11 @@ export default function Coordinator({
                     <select
                       name="turma_id"
                       required
-                      defaultValue={
-                        modal.record?.turma_id ||
-                        editableScheduleClasses[0]?.id ||
-                        ""
-                      }
+                      value={scheduleClassId}
+                      onChange={(event) => {
+                        setScheduleClassId(event.target.value);
+                        setSchedulePeriod("");
+                      }}
                     >
                       <option value="" disabled>
                         Selecione uma turma
@@ -804,6 +827,29 @@ export default function Coordinator({
                     </select>
                   </label>
                   <label>
+                    Intervalo da aula
+                    <select
+                      name="periodo"
+                      required
+                      value={schedulePeriod}
+                      onChange={(event) =>
+                        setSchedulePeriod(event.target.value)
+                      }
+                    >
+                      <option value="" disabled>
+                        Selecione um intervalo
+                      </option>
+                      {SCHEDULE_PERIODS[scheduleShift].map((period) => (
+                        <option
+                          key={`${period.inicio}-${period.fim}`}
+                          value={`${period.inicio}-${period.fim}`}
+                        >
+                          {period.inicio}–{period.fim}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
                     Dia da semana
                     <select
                       name="dia_semana"
@@ -817,26 +863,6 @@ export default function Coordinator({
                       <option value="5">Sexta-feira</option>
                       <option value="6">Sábado</option>
                     </select>
-                  </label>
-                  <label>
-                    Horário inicial
-                    <input
-                      name="inicio"
-                      type="time"
-                      step="60"
-                      required
-                      defaultValue={modal.record?.inicio.slice(0, 5) || "07:00"}
-                    />
-                  </label>
-                  <label>
-                    Horário final
-                    <input
-                      name="fim"
-                      type="time"
-                      step="60"
-                      required
-                      defaultValue={modal.record?.fim.slice(0, 5) || "07:50"}
-                    />
                   </label>
                   <label className="span-2">
                     Disciplina

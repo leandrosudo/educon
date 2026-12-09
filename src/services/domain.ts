@@ -216,20 +216,44 @@ export function frequency(rows: { status: string }[]) {
     percentual: total ? Math.round((presentes / total) * 100) : null,
   };
 }
-export function scheduleInput(input: unknown) {
+export const SCHEDULE_PERIODS = {
+  Matutino: [
+    { inicio: "07:00", fim: "07:50" },
+    { inicio: "07:50", fim: "08:40" },
+    { inicio: "08:40", fim: "09:30" },
+    { inicio: "09:50", fim: "10:40" },
+    { inicio: "10:40", fim: "11:30" },
+    { inicio: "11:30", fim: "12:20" },
+  ],
+  Vespertino: [
+    { inicio: "13:00", fim: "13:50" },
+    { inicio: "13:50", fim: "14:40" },
+    { inicio: "14:40", fim: "15:30" },
+    { inicio: "15:50", fim: "16:40" },
+    { inicio: "16:40", fim: "17:30" },
+    { inicio: "17:30", fim: "18:20" },
+  ],
+} as const satisfies Record<
+  ClassModel["turno"],
+  readonly { inicio: string; fim: string }[]
+>;
+export const SCHEDULE_BREAKS = {
+  Matutino: { afterPeriods: 3, inicio: "09:30", fim: "09:50" },
+  Vespertino: { afterPeriods: 3, inicio: "15:30", fim: "15:50" },
+} as const satisfies Record<
+  ClassModel["turno"],
+  { afterPeriods: number; inicio: string; fim: string }
+>;
+export function scheduleInput(input: unknown, shift: ClassModel["turno"]) {
   const data = objectInput(input);
   const weekday = Number(data.dia_semana);
   if (!Number.isInteger(weekday) || weekday < 1 || weekday > 6)
     throw new Error("Dia da semana inválido.");
-  const time = (value: unknown, label: string) => {
-    if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))
-      throw new Error(`${label} inválido.`);
-    return value;
-  };
-  const inicio = time(data.inicio, "Horário inicial");
-  const fim = time(data.fim, "Horário final");
-  if (fim <= inicio)
-    throw new Error("O horário final deve ser posterior ao inicial.");
+  const period = SCHEDULE_PERIODS[shift].find(
+    (item) => `${item.inicio}-${item.fim}` === data.periodo,
+  );
+  if (!period)
+    throw new Error("Selecione um intervalo válido para o turno da turma.");
   const disciplina = text(data.disciplina, "Disciplina", 1, 80);
   if (!SUBJECTS.includes(disciplina))
     throw new Error("Selecione uma disciplina válida.");
@@ -237,8 +261,8 @@ export function scheduleInput(input: unknown) {
     id: data.id ? uuid(data.id) : null,
     turma_id: uuid(data.turma_id),
     dia_semana: weekday,
-    inicio,
-    fim,
+    inicio: period.inicio,
+    fim: period.fim,
     disciplina,
     sala: text(data.sala ?? "", "Sala", 0, 40),
   };

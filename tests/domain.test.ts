@@ -158,17 +158,19 @@ test("lotes validam duplicação, conceitos, disciplinas, bimestre e limites", (
     }),
   );
 });
-test("horários escolares validam turma, dia, duração e textos", () => {
+test("horários escolares aceitam somente períodos do turno da turma", () => {
   assert.deepEqual(
-    scheduleInput({
-      id: null,
-      turma_id: id,
-      dia_semana: "2",
-      inicio: "07:00",
-      fim: "07:50",
-      disciplina: "  Matemática  ",
-      sala: " Sala 12 ",
-    }),
+    scheduleInput(
+      {
+        id: null,
+        turma_id: id,
+        dia_semana: "2",
+        periodo: "07:00-07:50",
+        disciplina: "  Matemática  ",
+        sala: " Sala 12 ",
+      },
+      "Matutino",
+    ),
     {
       id: null,
       turma_id: id,
@@ -179,23 +181,46 @@ test("horários escolares validam turma, dia, duração e textos", () => {
       sala: "Sala 12",
     },
   );
+  assert.deepEqual(
+    scheduleInput(
+      {
+        turma_id: id,
+        dia_semana: 1,
+        periodo: "13:00-13:50",
+        disciplina: "Ciências",
+        sala: "",
+      },
+      "Vespertino",
+    ),
+    {
+      id: null,
+      turma_id: id,
+      dia_semana: 1,
+      inicio: "13:00",
+      fim: "13:50",
+      disciplina: "Ciências",
+      sala: "",
+    },
+  );
   for (const patch of [
     { dia_semana: 0 },
-    { inicio: "25:00" },
-    { fim: "06:50" },
+    { periodo: "09:30-09:50" },
+    { periodo: "13:00-13:50" },
     { disciplina: "" },
     { disciplina: "Inglês" },
   ])
     assert.throws(() =>
-      scheduleInput({
-        turma_id: id,
-        dia_semana: 1,
-        inicio: "07:00",
-        fim: "07:50",
-        disciplina: "Matemática",
-        sala: "",
-        ...patch,
-      }),
+      scheduleInput(
+        {
+          turma_id: id,
+          dia_semana: 1,
+          periodo: "07:00-07:50",
+          disciplina: "Matemática",
+          sala: "",
+          ...patch,
+        },
+        "Matutino",
+      ),
     );
 });
 test("frequência: zero aulas é ausência de dados, não 0%", () => {
