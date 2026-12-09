@@ -589,8 +589,23 @@ test("horários são gerenciados pela coordenação e vistos por professor e alu
     JSON.stringify({
       turma_id: c1,
       dia_semana: 1,
-      inicio: "07:30",
-      fim: "08:20",
+      inicio: "07:00",
+      fim: "07:50",
+      disciplina: "Português",
+      sala: "",
+    }),
+  ]);
+  await rejected(
+    "insert into public.educon_schedules(turma_id,dia_semana,inicio,fim,disciplina) values($1,1,'09:30','09:50','Matemática')",
+    [c1],
+    /intervalo válido/,
+  );
+  await rejected("select public.educon_save_schedule($1)", [
+    JSON.stringify({
+      turma_id: c1,
+      dia_semana: 2,
+      inicio: "13:00",
+      fim: "13:50",
       disciplina: "Português",
       sala: "",
     }),
@@ -617,6 +632,21 @@ test("horários são gerenciados pela coordenação e vistos por professor e alu
   assert.equal(
     (await q("select * from public.educon_schedules")).rows.length,
     0,
+  );
+  await q("select public.educon_save_schedule($1)", [
+    JSON.stringify({
+      turma_id: c3,
+      dia_semana: 1,
+      inicio: "13:00",
+      fim: "13:50",
+      disciplina: "Ciências",
+      sala: "",
+    }),
+  ]);
+  assert.equal(
+    (await q("select * from public.educon_schedules where turma_id=$1", [c3]))
+      .rows.length,
+    1,
   );
 });
 test("histórico impede exclusão e alteração de ano/segmento", async () => {

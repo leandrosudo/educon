@@ -787,6 +787,21 @@ td:first-child {
 .schedule-table td {
   min-width: 125px;
 }
+.schedule-break th,
+.schedule-break td {
+  background: #f5f7fb;
+  color: var(--muted);
+}
+.schedule-break small {
+  display: block;
+  margin-top: 4px;
+}
+.schedule-legacy {
+  margin-top: 20px;
+}
+.schedule-legacy h4 {
+  margin-bottom: 10px;
+}
 .schedule-entry {
   display: flex;
   flex-direction: column;
