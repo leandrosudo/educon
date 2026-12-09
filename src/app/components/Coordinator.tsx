@@ -823,7 +823,7 @@ export default function Coordinator({
                     <input
                       name="inicio"
                       type="time"
-                      step="900"
+                      step="60"
                       required
                       defaultValue={modal.record?.inicio.slice(0, 5) || "07:00"}
                     />
@@ -833,7 +833,7 @@ export default function Coordinator({
                     <input
                       name="fim"
                       type="time"
-                      step="900"
+                      step="60"
                       required
                       defaultValue={modal.record?.fim.slice(0, 5) || "07:50"}
                     />

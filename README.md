@@ -25,7 +25,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Abra `http://localhost:3000`. Em ambientes que restringem interfaces de rede, use `npm run dev -- --hostname 127.0.0.1`.
+Abra `http://localhost:3000`. Para acessar o servidor de desenvolvimento por um endereço LAN `192.168.x.x`, o Next.js libera essa faixa em `allowedDevOrigins`. Em ambientes que restringem interfaces de rede, use `npm run dev -- --hostname 127.0.0.1`.
 
 ```bash
 npm run build
